@@ -45,7 +45,7 @@ export default function registerUserHandlers() {
         'user-check',
         '--user',
         username || '',
-        '--pwd',
+        '--password',
         password || '',
       ])
       const data = JSON.parse(results)

@@ -1,12 +1,12 @@
 /* eslint no-undef: "off" */
+import fs from 'fs'
 import path from 'path'
-import { execSync, execFile, exec } from 'child_process'
+import { execSync, execFile } from 'child_process'
 import { promisify } from 'util'
 import { PythonShell } from 'python-shell'
 import { isWindows, getPythonCommand, getShell } from './platform-helper.js'
 
 const execFileAsync = promisify(execFile)
-const execAsync = promisify(exec)
 
 const IS_PRODUCTION = process.env.NODE_ENV === 'production'
 
@@ -50,6 +50,27 @@ const pythonShellOptions = {
 
 const getMigasfreeBinary = () => {
   if (!isWindows) return 'migasfree'
+
+  const programFiles = process.env.ProgramFiles || 'C:\\Program Files'
+  const installedExe = path.join(
+    programFiles,
+    'migasfree-client',
+    'migasfree.exe',
+  )
+  if (fs.existsSync(installedExe)) return installedExe
+
+  try {
+    const out = execSync('where migasfree.exe', {
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
+      .toString()
+      .split(/\r?\n/)[0]
+      .trim()
+    if (out) return out
+  } catch {
+    // Fallback to shim if migasfree.exe is not directly in PATH
+  }
+
   try {
     execSync('where migasfree.cmd', { stdio: 'ignore' })
     return 'migasfree.cmd'
@@ -60,18 +81,41 @@ const getMigasfreeBinary = () => {
 
 const MIGASFREE_BINARY = getMigasfreeBinary()
 
+const redactArgs = (args = []) => {
+  const redacted = []
+  for (let i = 0; i < args.length; i++) {
+    if (i > 0 && (args[i - 1] === '--password' || args[i - 1] === '-p')) {
+      redacted.push('***')
+    } else {
+      redacted.push(args[i])
+    }
+  }
+  return redacted
+}
+
+const quoteCmdArg = (arg) => {
+  const escaped = String(arg)
+    .replace(/(\\*)"/g, '$1$1\\"')
+    .replace(/(\\+)$/, '$1$1')
+  return `"${escaped}"`.replace(/[()%!^"<>&|]/g, '^$&')
+}
+
 const cliExecute = async (args = []) => {
   const binary = MIGASFREE_BINARY
 
   if (debug) {
-    console.log(`[python-utils] Executing CLI: ${binary} ${args.join(' ')}`)
+    console.log(
+      `[python-utils] Executing CLI: ${binary} ${redactArgs(args).join(' ')}`,
+    )
   }
 
   try {
     let stdout
     if (binary.endsWith('.cmd')) {
-      const cmdStr = `${binary} ${args.join(' ')}`
-      const result = await execAsync(cmdStr, {
+      const safeArgs = args.map(quoteCmdArg)
+      const result = await execFileAsync(binary, safeArgs, {
+        shell: true,
+        windowsVerbatimArguments: true,
         maxBuffer: 1024 * 1024 * 50,
         env: pythonShellOptions.env,
       })
