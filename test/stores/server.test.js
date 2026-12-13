@@ -123,6 +123,20 @@ describe('Server Store', () => {
       expect(result.error).toBe('version_too_old')
       expect(result.message).toContain('5.0')
     })
+
+    it('returns invalid_version without throwing when clientVersion is UNKNOWN or non-semver', () => {
+      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const store = useServerStore()
+
+      for (const badVersion of ['UNKNOWN', '', 'not-a-semver']) {
+        store.clientVersion = badVersion
+        const result = store.checkClientVersion()
+        expect(result.error).toBe('invalid_version')
+        expect(result.message).toContain('5.0')
+      }
+
+      consoleSpy.mockRestore()
+    })
   })
 
   describe('serverInfo()', () => {

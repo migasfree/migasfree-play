@@ -28,27 +28,37 @@ export const useServerStore = defineStore('server', () => {
   const clientInfo = async () => {
     try {
       const data = await window.electronAPI.preferences.getClientInfo()
-      clientVersion.value = data.version
+      clientVersion.value = data?.version || 'UNKNOWN'
     } catch (error) {
       uiStore.notifyError(error)
     }
   }
 
   const checkClientVersion = () => {
-    if (compareVersions(clientVersion.value, minimumClientVersion) < 0) {
+    const versionErrorMessage = gettext.interpolate(
+      gettext.$gettext(
+        'This app requires at least Migasfree Client %{version}',
+      ),
+      {
+        version: minimumClientVersion,
+      },
+    )
+
+    try {
+      if (compareVersions(clientVersion.value, minimumClientVersion) < 0) {
+        return {
+          error: 'version_too_old',
+          message: versionErrorMessage,
+        }
+      }
+      return { success: true }
+    } catch (error) {
+      console.error('Invalid client version:', clientVersion.value, error)
       return {
-        error: 'version_too_old',
-        message: gettext.interpolate(
-          gettext.$gettext(
-            'This app requires at least Migasfree Client %{version}',
-          ),
-          {
-            version: minimumClientVersion,
-          },
-        ),
+        error: 'invalid_version',
+        message: versionErrorMessage,
       }
     }
-    return { success: true }
   }
 
   const serverInfo = async () => {

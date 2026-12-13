@@ -46,12 +46,15 @@ export const useAuthStore = defineStore('auth', () => {
     } catch (error) {
       console.error('requestToken error:', error)
       let status = error?.response?.status
-      const match =
-        error.message &&
-        error.message.match(/Error invoking remote method.*?: (\{.*\})/)
-      if (match) {
+      const message = error?.message || ''
+      const jsonStart = message.indexOf('{')
+      if (
+        status == null &&
+        message.includes('Error invoking remote method') &&
+        jsonStart !== -1
+      ) {
         try {
-          status = JSON.parse(match[1]).status
+          status = JSON.parse(message.slice(jsonStart)).status
         } catch (e) {
           console.error('Failed to parse IPC error payload', e)
         }
@@ -60,7 +63,7 @@ export const useAuthStore = defineStore('auth', () => {
       if (status === 400 || status === 401 || status === 403) {
         return { error: 'invalid_credentials' }
       }
-      return { error: error.message || String(error) }
+      return { error: message || String(error) }
     }
   }
 

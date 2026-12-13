@@ -136,6 +136,34 @@ describe('Auth Store', () => {
 
       expect(result).toEqual({ error: 'invalid_credentials' })
     })
+
+    it('parses Electron IPC wrapped Error payload from token:request (400/401)', async () => {
+      const ipcError = new Error(
+        'Error invoking remote method \'token:request\': Error: {"status":400,"data":{"non_field_errors":["Unable to log in"]},"message":"Request failed with status code 400"}',
+      )
+      window.electronAPI.token.request.mockRejectedValue(ipcError)
+      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+      const store = useAuthStore()
+      const result = await store.requestToken()
+
+      expect(result).toEqual({ error: 'invalid_credentials' })
+      consoleSpy.mockRestore()
+    })
+
+    it('returns connection error message for non-JSON Electron IPC error', async () => {
+      const ipcError = new Error(
+        "Error invoking remote method 'token:request': Error: connect ECONNREFUSED",
+      )
+      window.electronAPI.token.request.mockRejectedValue(ipcError)
+      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+      const store = useAuthStore()
+      const result = await store.requestToken()
+
+      expect(result.error).toContain('connect ECONNREFUSED')
+      consoleSpy.mockRestore()
+    })
   })
 
   describe('checkToken()', () => {
