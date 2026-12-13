@@ -543,7 +543,17 @@ app.on(
 const gotTheLock = app.requestSingleInstanceLock()
 
 if (isWindows && nativeTheme.shouldUseDarkColors === true) {
-  unlinkSync(path.join(app.getPath('userData'), 'DevTools Extensions'))
+  const devToolsExtensions = path.join(
+    app.getPath('userData'),
+    'DevTools Extensions',
+  )
+  if (existsSync(devToolsExtensions)) {
+    try {
+      unlinkSync(devToolsExtensions)
+    } catch {
+      // Ignore cleanup errors for optional DevTools Extensions file
+    }
+  }
 }
 
 let mainWindow

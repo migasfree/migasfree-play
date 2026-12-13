@@ -8,12 +8,20 @@ import { isWindows, getPythonCommand, getShell } from './platform-helper.js'
 
 const execFileAsync = promisify(execFile)
 
-const IS_PRODUCTION = process.env.NODE_ENV === 'production'
-
 const getScriptsPath = () => {
-  return IS_PRODUCTION
+  const packagedScriptsPath = process.resourcesPath
     ? path.join(process.resourcesPath, 'app', 'scripts')
-    : path.join(process.cwd(), 'src-electron', 'resources', 'scripts')
+    : null
+
+  if (
+    packagedScriptsPath &&
+    !process.defaultApp &&
+    fs.existsSync(packagedScriptsPath)
+  ) {
+    return packagedScriptsPath
+  }
+
+  return path.join(process.cwd(), 'src-electron', 'resources', 'scripts')
 }
 
 const getPython = () => {
