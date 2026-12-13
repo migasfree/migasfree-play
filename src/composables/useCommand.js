@@ -24,17 +24,17 @@ export function useCommand() {
     if (isLegacyClient.value) {
       const legacyArgs = {
         sync: ['--update'],
-        install: [
-          '--install',
-          `--package=${packages[0]}`,
-          ...packages.slice(1),
-        ],
-        remove: ['--remove', `--package=${packages[0]}`, ...packages.slice(1)],
+        install: packages.length
+          ? ['--install', `--package=${packages[0]}`, ...packages.slice(1)]
+          : [],
+        remove: packages.length
+          ? ['--remove', `--package=${packages[0]}`, ...packages.slice(1)]
+          : [],
         'tags-communicate': [
           '--communicate',
-          packages.length ? packages.join(' ') : '""',
+          packages.length ? packages.join(' ') : '',
         ],
-        'tags-set': ['--set', packages.length ? packages.join(' ') : '""'],
+        'tags-set': ['--set', packages.length ? packages.join(' ') : ''],
       }
 
       if (action.startsWith('tags-')) {
@@ -54,9 +54,11 @@ export function useCommand() {
 
       const mapped = modernActions[action]
       if (Array.isArray(mapped)) {
-        cmd.args = [...mapped, ...packages]
+        const actionArgs =
+          action.startsWith('tags-') && packages.length === 0 ? [''] : packages
+        cmd.args = [...mapped, ...actionArgs]
       } else {
-        cmd.args = [mapped, ...packages]
+        throw new Error(`Unsupported command action: ${action}`)
       }
     }
 

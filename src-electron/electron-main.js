@@ -29,12 +29,16 @@ import registerComputerHandlers from './handlers/computer.js'
 import registerTokenHandlers from './handlers/token.js'
 import registerExecutionsHandlers from './handlers/executions.js'
 import registerTagsHandlers from './handlers/tags.js'
-import { getClientVersion } from './python-utils.js'
+import {
+  getClientVersion,
+  getMigasfreeBinary,
+  quoteCmdArg,
+} from './python-utils.js'
 import registerUserHandlers from './handlers/user.js'
 import registerAppsHandlers from './handlers/apps.js'
 import registerDevicesHandlers from './handlers/devices.js'
-import { validateSpawn } from './ipc-validation.js'
-import { platform, isWindows, isDarwin, getShell } from './platform-helper.js'
+import { validateSpawn, validateCommandId } from './ipc-validation.js'
+import { platform, isWindows, isDarwin } from './platform-helper.js'
 const currentDir = fileURLToPath(new URL('.', import.meta.url))
 const runningProcesses = new Map() // Store running command processes for IPC
 
@@ -243,8 +247,11 @@ console.error = (...args) => {
   originalError.apply(console, args)
 }
 
-ipcMain.on('app:log', (_, { message, type }) => {
-  logStream(message, type)
+ipcMain.on('app:log', (_, payload) => {
+  if (!payload || typeof payload !== 'object') return
+  const { message, type } = payload
+  if (typeof message !== 'string') return
+  logStream(message, typeof type === 'string' ? type : 'INFO')
 })
 
 // IPC Handlers - App State
@@ -316,19 +323,23 @@ ipcMain.on('app:relaunch', () => {
 })
 
 // IPC Handlers - Command Execution
-const ALLOWED_COMMANDS = ['migasfree', 'migasfree-tags']
-
-ipcMain.on('command:spawn', (event, { id, command, args, input, env }) => {
+ipcMain.on('command:spawn', (event, payload) => {
   try {
-    validateSpawn({ id, command, args, input, env })
+    validateSpawn(payload)
   } catch (err) {
     console.error(`[Security] IPC Validation Failed: ${err.message}`)
-    if (!event.sender.isDestroyed()) {
-      event.sender.send(`command:stderr:${id}`, `Error: ${err.message}`)
-      event.sender.send(`command:exit:${id}`, 1)
+    const safeId =
+      payload && typeof payload === 'object' && typeof payload.id === 'string'
+        ? payload.id
+        : null
+    if (safeId && !event.sender.isDestroyed()) {
+      event.sender.send(`command:stderr:${safeId}`, `Error: ${err.message}`)
+      event.sender.send(`command:exit:${safeId}`, 1)
     }
     return
   }
+
+  const { id, command, args, input, env } = payload
 
   if (runningProcesses.has(id)) {
     console.log(
@@ -351,24 +362,21 @@ ipcMain.on('command:spawn', (event, { id, command, args, input, env }) => {
     return
   }
 
-  if (!ALLOWED_COMMANDS.includes(command)) {
-    console.error(
-      `[Security] Blocked unauthorized command execution attempt: ${command}`,
-    )
-    if (!event.sender.isDestroyed()) {
-      event.sender.send(
-        `command:stderr:${id}`,
-        `Error: Command "${command}" is not allowed.`,
-      )
-      event.sender.send(`command:exit:${id}`, 1)
-    }
-    return
-  }
+  const resolvedCommand =
+    command === 'migasfree' ? getMigasfreeBinary() : command
+  const spawnEnv = { ...process.env, MIGASFREE_CLIENT_DEBUG: 'False', ...env }
 
-  const subprocess = spawn(command, args, {
-    shell: getShell(),
-    env: { ...process.env, MIGASFREE_CLIENT_DEBUG: 'False', ...env },
-  })
+  const subprocess =
+    isWindows && resolvedCommand.endsWith('.cmd')
+      ? spawn(resolvedCommand, args.map(quoteCmdArg), {
+          shell: true,
+          windowsVerbatimArguments: true,
+          env: spawnEnv,
+        })
+      : spawn(resolvedCommand, args, {
+          shell: false,
+          env: spawnEnv,
+        })
 
   // Set safety timeout (30 minutes max) in Main Process to survive Renderer reloads
   const timeoutId = setTimeout(
@@ -411,6 +419,9 @@ ipcMain.on('command:spawn', (event, { id, command, args, input, env }) => {
 
   // Write input to stdin if provided (e.g., "y\n" for confirmation)
   if (input) {
+    subprocess.stdin.on('error', () => {
+      // Ignore EPIPE if child process exits before consuming stdin
+    })
     subprocess.stdin.write(input)
     subprocess.stdin.end()
   }
@@ -439,7 +450,9 @@ ipcMain.on('command:spawn', (event, { id, command, args, input, env }) => {
     const proc = runningProcesses.get(id)
     if (proc) {
       clearTimeout(proc.timeoutId)
-      proc.status = code === 0 ? 'completed' : 'failed'
+      if (proc.status !== 'cancelled') {
+        proc.status = code === 0 ? 'completed' : 'failed'
+      }
       proc.exitCode = code
       if (proc.webContents && !proc.webContents.isDestroyed()) {
         proc.webContents.send(`command:exit:${id}`, code)
@@ -462,8 +475,15 @@ ipcMain.on('command:spawn', (event, { id, command, args, input, env }) => {
   })
 })
 
-ipcMain.on('command:kill', (_, { id }) => {
-  const proc = runningProcesses.get(id)
+ipcMain.on('command:kill', (_, payload) => {
+  try {
+    validateCommandId(payload)
+  } catch (err) {
+    console.error(`[Security] Invalid kill payload: ${err.message}`)
+    return
+  }
+
+  const proc = runningProcesses.get(payload.id)
   if (proc) {
     clearTimeout(proc.timeoutId)
     proc.status = 'cancelled'
@@ -474,9 +494,18 @@ ipcMain.on('command:kill', (_, { id }) => {
   }
 })
 
-ipcMain.on('command:cleanup', (_, { id }) => {
-  console.log(`[Process Manager] Cleaning up command registration: ${id}`)
-  runningProcesses.delete(id)
+ipcMain.on('command:cleanup', (_, payload) => {
+  try {
+    validateCommandId(payload)
+  } catch (err) {
+    console.error(`[Security] Invalid cleanup payload: ${err.message}`)
+    return
+  }
+
+  console.log(
+    `[Process Manager] Cleaning up command registration: ${payload.id}`,
+  )
+  runningProcesses.delete(payload.id)
 })
 
 ipcMain.handle('command:get-active', () => {

@@ -1,22 +1,45 @@
 // Simple regex patterns for validation
-const SAFE_ARG_REGEX = /^[a-zA-Z0-9_./+-@:=\s"']*$/
-const VERSION_REGEX = /^\d+(\.\d+)*.*$/
+const SAFE_ARG_REGEX = /^[a-zA-Z0-9_./+@:=~ -]*$/
+const VERSION_REGEX = /^\d+(\.\d+)*(?:[._~+-][a-zA-Z0-9]+)*$/
 const ID_REGEX = /^[a-zA-Z0-9_-]+$/
+const INT_REGEX = /^\d+$/
 const INT_OR_EMPTY_REGEX = /^\d*$/
+const SAFE_LOCALE_REGEX = /^[a-zA-Z0-9_.-]+$/
+
+const ALLOWED_COMMAND_SUBCOMMANDS = {
+  migasfree: new Set([
+    'sync',
+    'install',
+    'purge',
+    'tags',
+    '--update',
+    '--install',
+    '--remove',
+  ]),
+  'migasfree-tags': new Set(['--communicate', '--set']),
+}
+
+const ALLOWED_ENV_KEYS = new Set(['LC_ALL', 'LANG'])
 
 export function validateSpawn(payload) {
-  if (!payload || typeof payload !== 'object') {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     throw new Error('Invalid spawn payload')
   }
   const { id, command, args, input, env } = payload
   if (typeof id !== 'string' || !ID_REGEX.test(id)) {
     throw new Error('Invalid command ID')
   }
-  if (typeof command !== 'string') {
-    throw new Error('Command must be a string')
+  if (
+    typeof command !== 'string' ||
+    !Object.hasOwn(ALLOWED_COMMAND_SUBCOMMANDS, command)
+  ) {
+    throw new Error(`Command "${command}" is not allowed`)
   }
-  if (!Array.isArray(args)) {
-    throw new Error('Args must be an array')
+  if (!Array.isArray(args) || args.length === 0) {
+    throw new Error('Args must be a non-empty array')
+  }
+  if (!ALLOWED_COMMAND_SUBCOMMANDS[command].has(args[0])) {
+    throw new Error(`Subcommand "${args[0]}" is not allowed for "${command}"`)
   }
   for (const arg of args) {
     if (typeof arg !== 'string' || !SAFE_ARG_REGEX.test(arg)) {
@@ -26,8 +49,27 @@ export function validateSpawn(payload) {
   if (input !== undefined && typeof input !== 'string') {
     throw new Error('Input must be a string')
   }
-  if (env !== undefined && (typeof env !== 'object' || env === null)) {
-    throw new Error('Env must be an object')
+  if (env !== undefined) {
+    if (typeof env !== 'object' || env === null || Array.isArray(env)) {
+      throw new Error('Env must be an object')
+    }
+    for (const [key, value] of Object.entries(env)) {
+      if (!ALLOWED_ENV_KEYS.has(key)) {
+        throw new Error(`Environment variable "${key}" is not allowed`)
+      }
+      if (typeof value !== 'string' || !SAFE_LOCALE_REGEX.test(value)) {
+        throw new Error(`Invalid value for environment variable "${key}"`)
+      }
+    }
+  }
+}
+
+export function validateCommandId(payload) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    throw new Error('Invalid command payload')
+  }
+  if (typeof payload.id !== 'string' || !ID_REGEX.test(payload.id)) {
+    throw new Error('Invalid command ID')
   }
 }
 
@@ -53,20 +95,25 @@ export function validatePackages(packages) {
   }
 }
 
-export function validateCredentials({
-  user,
-  password,
-  username,
-  version,
-} = {}) {
-  if (user !== undefined && typeof user !== 'string') {
-    throw new Error('User must be a string')
+export function validateCredentials(payload) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    throw new Error('Invalid credentials payload')
   }
-  if (username !== undefined && typeof username !== 'string') {
-    throw new Error('Username must be a string')
+  const { user, password, username, version } = payload
+  if (user !== undefined) {
+    if (typeof user !== 'string' || /[\0\r\n]/.test(user)) {
+      throw new Error('Invalid user')
+    }
   }
-  if (password !== undefined && typeof password !== 'string') {
-    throw new Error('Password must be a string')
+  if (username !== undefined) {
+    if (typeof username !== 'string' || /[\0\r\n]/.test(username)) {
+      throw new Error('Invalid username')
+    }
+  }
+  if (password !== undefined) {
+    if (typeof password !== 'string' || password.includes('\0')) {
+      throw new Error('Invalid password')
+    }
   }
   validateVersion(version)
 }
@@ -85,7 +132,7 @@ export function validateDeviceAssignment(logicalId, assigned) {
     throw new Error('Logical ID is required')
   }
   const s = logicalId.toString()
-  if (!INT_OR_EMPTY_REGEX.test(s)) {
+  if (!INT_REGEX.test(s)) {
     throw new Error('Logical ID must be integer')
   }
   if (assigned !== undefined && typeof assigned !== 'boolean') {

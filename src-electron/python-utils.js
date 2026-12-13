@@ -94,10 +94,12 @@ const redactArgs = (args = []) => {
 }
 
 const quoteCmdArg = (arg) => {
-  const escaped = String(arg)
-    .replace(/(\\*)"/g, '$1$1\\"')
-    .replace(/(\\+)$/, '$1$1')
-  return `"${escaped}"`.replace(/[()%!^"<>&|]/g, '^$&')
+  const str = String(arg)
+  if (/[\r\n\0]/.test(str)) {
+    throw new Error('Invalid control character in command argument')
+  }
+  const escaped = str.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1')
+  return `"${escaped}"`
 }
 
 const cliExecute = async (args = []) => {
@@ -234,4 +236,6 @@ export {
   getConfInfo,
   clearConfCache,
   getScriptsPath,
+  getMigasfreeBinary,
+  quoteCmdArg,
 }

@@ -170,38 +170,37 @@ print(json.dumps(ret))`
    * @param {string} params.version - Client/Server version for compatibility.
    * @returns {Promise<string>} Execution result.
    */
-  ipcMain.handle(
-    'computer:register',
-    async (_, { user, password, version }) => {
-      validateCredentials({ user, password, version })
-      if (debug) console.log('[ipc] Registering Computer...')
+  ipcMain.handle('computer:register', async (_, payload) => {
+    validateCredentials(payload)
+    const { user, password, version } = payload
+    if (debug) console.log('[ipc] Registering Computer...')
 
-      try {
-        if (version.startsWith('4.')) {
-          const code = `
+    try {
+      if (typeof version === 'string' && version.startsWith('4.')) {
+        const code = `
+import sys
 from migasfree_client.command import MigasFreeCommand
 
 mfc = MigasFreeCommand()
-mfc._save_sign_keys('${user}', '${password}')`
-          return await pythonExecute(code)
-        }
-
-        // For v5, we use the non-interactive CLI flags
-        await cliExecute([
-          '--quiet',
-          'register',
-          '--assume-yes',
-          '--user',
-          user,
-          '--password',
-          password,
-        ])
-        clearConfCache()
-        return '1' // Registration success equivalent
-      } catch (error) {
-        if (debug) console.error(error)
-        return '0' // Failure equivalent
+mfc._save_sign_keys(sys.argv[1], sys.argv[2])`
+        return await pythonExecute(code, [user || '', password || ''])
       }
-    },
-  )
+
+      // For v5, we use the non-interactive CLI flags
+      await cliExecute([
+        '--quiet',
+        'register',
+        '--assume-yes',
+        '--user',
+        user || '',
+        '--password',
+        password || '',
+      ])
+      clearConfCache()
+      return '1' // Registration success equivalent
+    } catch (error) {
+      if (debug) console.error(error)
+      return '0' // Failure equivalent
+    }
+  })
 }

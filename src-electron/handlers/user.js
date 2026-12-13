@@ -21,11 +21,12 @@ export default function registerUserHandlers() {
    * @param {string} params.version - Client/Server version for compatibility.
    * @returns {Promise<Object>} Object containing the privilege status.
    */
-  ipcMain.handle('user:check', async (_, { username, password, version }) => {
-    validateCredentials({ username, password, version })
+  ipcMain.handle('user:check', async (_, payload) => {
+    validateCredentials(payload)
+    const { username, password, version } = payload
     if (debug) console.log('[ipc] Checking user...')
 
-    if (version && version.startsWith('4.')) {
+    if (typeof version === 'string' && version.startsWith('4.')) {
       const scriptPath = path.join(getScriptsPath(), 'user_check.py')
       try {
         const results = await pythonExecute(scriptPath, [
