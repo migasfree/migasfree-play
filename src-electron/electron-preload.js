@@ -21,8 +21,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Window Control
   show: () => ipcRenderer.invoke('window:show'),
   isMinimized: () => ipcRenderer.invoke('window:is-minimized'),
-  minimize: () => ipcRenderer.invoke('window:minimize'),
-  toggleMaximize: () => ipcRenderer.invoke('window:toggle-maximize'),
   close: () => ipcRenderer.invoke('window:close'),
 
   onTriggerSync: (callback) => {
@@ -32,8 +30,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
 
   // --- Auto Update ---
-  onUpdateAvailable: (callback) =>
-    ipcRenderer.on('app:update-available', (_event, value) => callback(value)),
+  onUpdateAvailable: (callback) => {
+    const listener = (_event, value) => callback(value)
+    ipcRenderer.on('app:update-available', listener)
+    return () => ipcRenderer.removeListener('app:update-available', listener)
+  },
   relaunchApp: () => ipcRenderer.send('app:relaunch'),
   startUpdatePolling: () => ipcRenderer.send('app:start-update-polling'),
   stopUpdatePolling: () => ipcRenderer.send('app:stop-update-polling'),

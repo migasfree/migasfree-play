@@ -229,6 +229,7 @@ const { isRunningCommand } = storeToRefs(executionsStore)
 const updateAvailable = ref(false)
 const showUpdateDialog = ref(false)
 let removeUpdateListener = null
+let stopUpdatePollingWatch = null
 
 const isBusy = computed(() => isRunningCommand.value || isLoading.value)
 
@@ -315,7 +316,7 @@ onMounted(async () => {
     })
 
     // Bind polling lifecycle to the execution runs
-    watch(
+    stopUpdatePollingWatch = watch(
       isRunningCommand,
       (running) => {
         if (running) {
@@ -333,7 +334,14 @@ onMounted(async () => {
 
 onUnmounted(() => {
   clearRetryTimers()
-  if (removeUpdateListener) removeUpdateListener()
+  if (typeof removeUpdateListener === 'function') {
+    removeUpdateListener()
+    removeUpdateListener = null
+  }
+  if (typeof stopUpdatePollingWatch === 'function') {
+    stopUpdatePollingWatch()
+    stopUpdatePollingWatch = null
+  }
 })
 </script>
 
