@@ -138,7 +138,7 @@
         <div
           v-if="isLegacyHtml"
           class="text-mono legacy-container q-pa-md"
-          v-html="text"
+          v-html="sanitizedLegacyHtml"
         ></div>
         <!-- xterm.js terminal for raw ANSI output -->
         <div v-else ref="terminalRef" class="terminal-container"></div>
@@ -203,6 +203,7 @@ import DateView from 'components/DateView.vue'
 import { useExecutionsStore } from 'src/stores/executions'
 import { useUiStore } from 'src/stores/ui'
 import { appIcon } from 'src/composables/element'
+import { sanitizeHtml, htmlToPlainText } from 'src/utils/sanitizeHtml'
 
 const props = defineProps({
   id: { type: String, required: true },
@@ -238,11 +239,20 @@ const isCurrentlyRunning = computed(
 )
 
 const isLegacyHtml = computed(
-  () => props.text.includes('<br />') || props.text.includes('<span'),
+  () =>
+    !isCurrentlyRunning.value &&
+    !terminal &&
+    (props.text.includes('<br />') || props.text.includes('<span')),
+)
+
+const sanitizedLegacyHtml = computed(() =>
+  isLegacyHtml.value ? sanitizeHtml(props.text, { legacy: true }) : '',
 )
 
 const textToCopy = computed(() =>
-  isLegacyHtml.value ? props.text : executionsStore.stripAnsi(props.text),
+  isLegacyHtml.value
+    ? htmlToPlainText(sanitizedLegacyHtml.value)
+    : executionsStore.stripAnsi(props.text),
 )
 
 const errorPlainText = computed(() => executionsStore.stripAnsi(props.error))

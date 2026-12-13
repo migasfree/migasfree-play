@@ -103,4 +103,50 @@ describe('ExecutionDetail Component', () => {
     const warningIcon = wrapper.find('.q-icon.mdi-alert-outline')
     expect(warningIcon.exists()).toBe(false)
   })
+
+  it('sanitizes legacy HTML output against XSS while keeping safe spans', () => {
+    const wrapper = mount(ExecutionDetail, {
+      props: {
+        id: 'old-exec',
+        command: 'sync',
+        text: '<span style="color: green">OK</span><br /><img src=x onerror=alert(1)><script>evil()</script>',
+        error: '',
+        icon: 'mdi-sync',
+      },
+      ...globalConfig(),
+    })
+
+    const legacy = wrapper.find('.legacy-container')
+    expect(legacy.exists()).toBe(true)
+    expect(legacy.html()).toContain('style="color: green"')
+    expect(legacy.html()).not.toContain('<script')
+    expect(legacy.html()).not.toContain('onerror')
+    expect(legacy.html()).not.toContain('<img')
+  })
+
+  it('does not switch a currently running command into legacy HTML mode', () => {
+    pinia = createTestingPinia({
+      createSpy: vi.fn,
+      initialState: {
+        executions: {
+          lastId: 'live-1',
+          isRunningCommand: true,
+        },
+      },
+    })
+
+    const wrapper = mount(ExecutionDetail, {
+      props: {
+        id: 'live-1',
+        command: 'install',
+        text: 'Installing package with <span class="tag">html</span><br />output',
+        error: '',
+        icon: 'mdi-download',
+      },
+      ...globalConfig(),
+    })
+
+    expect(wrapper.find('.legacy-container').exists()).toBe(false)
+    expect(wrapper.find('.terminal-container').exists()).toBe(true)
+  })
 })

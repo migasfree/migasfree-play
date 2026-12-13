@@ -53,7 +53,13 @@
           >
             <q-card flat class="bg-surface-variant q-mt-sm">
               <q-card-section class="text-body2 q-pa-md">
-                <q-markdown :src="moreInfo" no-link no-linkify></q-markdown>
+                <q-markdown
+                  :src="moreInfo"
+                  no-link
+                  no-linkify
+                  no-image
+                  :plugins="[sanitizeMarkdownPlugin]"
+                ></q-markdown>
               </q-card-section>
             </q-card>
           </q-expansion-item>
@@ -163,6 +169,7 @@ import { useAuthStore } from 'src/stores/auth'
 import { useUiStore } from 'src/stores/ui'
 import { useCommand } from 'src/composables/useCommand'
 import { appIcon } from 'src/composables/element'
+import { sanitizeMarkdownPlugin } from 'src/utils/sanitizeHtml'
 
 const props = defineProps({
   icon: { type: String, required: true },
