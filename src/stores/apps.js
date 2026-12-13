@@ -48,6 +48,7 @@ export const useAppsStore = defineStore('apps', () => {
       setApps({
         value: data,
         project: project.value,
+        baseDomain: initialUrl.value?.baseDomain,
       })
       filterApps()
       hasLoaded.value = true
@@ -134,15 +135,30 @@ export const useAppsStore = defineStore('apps', () => {
     filteredApps.value = results
   }
 
-  const setApps = ({ value, project }) => {
+  const resolveIconUrl = (icon, baseDomain) => {
+    if (!icon || /^(?:https?:|data:|\/\/)/i.test(icon) || !baseDomain) {
+      return icon || ''
+    }
+
+    try {
+      return new URL(icon, baseDomain).toString()
+    } catch {
+      return icon
+    }
+  }
+
+  const setApps = ({ value, project, baseDomain }) => {
     const results = []
     value.forEach((item) => {
       const pkg = item.packages_by_project.find(
         (p) => p.project.name === project,
       )
       if (pkg) {
-        item.packages_to_install = pkg.packages_to_install
-        results.push(item)
+        results.push({
+          ...item,
+          icon: resolveIconUrl(item.icon, baseDomain),
+          packages_to_install: pkg.packages_to_install,
+        })
       }
     })
     apps.value = results

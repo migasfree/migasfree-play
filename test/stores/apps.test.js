@@ -5,6 +5,7 @@ import { useFiltersStore } from 'src/stores/filters'
 import { usePackagesStore } from 'src/stores/packages'
 import { useComputerStore } from 'src/stores/computer'
 import { useAuthStore } from 'src/stores/auth'
+import { useServerStore } from 'src/stores/server'
 
 import { api } from 'boot/axios'
 
@@ -144,6 +145,9 @@ describe('Apps Store', () => {
     const computer = useComputerStore()
     computer.cid.value = 'computer-123'
     computer.project.value = 'migasfree'
+
+    const server = useServerStore()
+    server.initialUrl.baseDomain = ''
   })
 
   it('loadApps() fetches and processes apps correctly', async () => {
@@ -272,5 +276,74 @@ describe('Apps Store', () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     expect(store.filteredApps.length).toBe(0)
+  })
+
+  it('resolves relative app icon URLs against server baseDomain while preserving absolute URLs', async () => {
+    const store = useAppsStore()
+    const serverStore = useServerStore()
+    serverStore.initialUrl.baseDomain = 'https://migasfree.example.com'
+
+    window.electronAPI.apps.getAvailable.mockResolvedValue([
+      {
+        id: 10,
+        name: 'Relative Root Icon',
+        description: 'Desc',
+        icon: '/pub/catalog_icons/app_10.png',
+        category: { id: 1, name: 'Internet' },
+        packages_by_project: [
+          { project: { name: 'migasfree' }, packages_to_install: ['app10'] },
+        ],
+      },
+      {
+        id: 11,
+        name: 'Relative Path Icon',
+        description: 'Desc',
+        icon: 'pub/catalog_icons/app_11.png',
+        category: { id: 1, name: 'Internet' },
+        packages_by_project: [
+          { project: { name: 'migasfree' }, packages_to_install: ['app11'] },
+        ],
+      },
+      {
+        id: 12,
+        name: 'Absolute Icon',
+        description: 'Desc',
+        icon: 'https://cdn.example.com/icon.png',
+        category: { id: 1, name: 'Internet' },
+        packages_by_project: [
+          { project: { name: 'migasfree' }, packages_to_install: ['app12'] },
+        ],
+      },
+      {
+        id: 13,
+        name: 'Data URI Icon',
+        description: 'Desc',
+        icon: 'data:image/png;base64,AAAA',
+        category: { id: 1, name: 'Internet' },
+        packages_by_project: [
+          { project: { name: 'migasfree' }, packages_to_install: ['app13'] },
+        ],
+      },
+      {
+        id: 14,
+        name: 'Missing Icon',
+        description: 'Desc',
+        icon: null,
+        category: { id: 1, name: 'Internet' },
+        packages_by_project: [
+          { project: { name: 'migasfree' }, packages_to_install: ['app14'] },
+        ],
+      },
+    ])
+
+    await store.loadApps()
+
+    expect(store.apps.map((a) => a.icon)).toEqual([
+      'https://migasfree.example.com/pub/catalog_icons/app_10.png',
+      'https://migasfree.example.com/pub/catalog_icons/app_11.png',
+      'https://cdn.example.com/icon.png',
+      'data:image/png;base64,AAAA',
+      '',
+    ])
   })
 })
