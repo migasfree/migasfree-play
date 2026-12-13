@@ -23,16 +23,16 @@ export const useFiltersStore = defineStore('filters', () => {
     const uiStore = useUiStore()
 
     const { token } = storeToRefs(authStore)
-    const { initialUrl, serverVersion, isLegacyClient } =
+    const { initialUrl, isLegacyClient, isLegacyServer } =
       storeToRefs(serverStore)
 
     try {
       let data
       if (isLegacyClient.value) {
         const base = `${initialUrl.value.token}`
-        const url = serverVersion.value.startsWith('4.')
+        const url = isLegacyServer.value
           ? `${base}${tokenApiv4.categories}`
-          : `${base}${tokenApi.categories}`
+          : `${base}${tokenApi.categories}?page_size=${Number.MAX_SAFE_INTEGER}`
         const response = await api.get(url, {
           headers: { Authorization: token.value },
         })
@@ -41,18 +41,18 @@ export const useFiltersStore = defineStore('filters', () => {
         data = await window.electronAPI.apps.getCategories()
       }
 
-      categories.value = []
-
-      const entries = serverVersion.value.startsWith('4.')
-        ? Object.entries(data)
-        : Object.entries(data)
-
-      entries.forEach(([key, val]) => {
-        const id = serverVersion.value.startsWith('4.') ? Number(key) : val.id
-        const name = serverVersion.value.startsWith('4.') ? val : val.name
-
-        categories.value.push({ id, name })
-      })
+      if (isLegacyServer.value) {
+        categories.value =
+          data && typeof data === 'object'
+            ? Object.entries(data).map(([key, val]) => ({
+                id: Number(key),
+                name: val,
+              }))
+            : []
+      } else {
+        const list = Array.isArray(data) ? data : data?.results || []
+        categories.value = list.map(({ id, name }) => ({ id, name }))
+      }
     } catch (error) {
       uiStore.notifyError(error)
     }

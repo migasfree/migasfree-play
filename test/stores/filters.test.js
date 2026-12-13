@@ -37,8 +37,9 @@ vi.mock('src/stores/server', async () => {
   return { useServerStore: () => state }
 })
 
+const mockNotifyError = vi.fn()
 vi.mock('src/stores/ui', () => ({
-  useUiStore: () => ({ notifyError: vi.fn() }),
+  useUiStore: () => ({ notifyError: mockNotifyError }),
 }))
 
 describe('Filters Store', () => {
@@ -136,14 +137,60 @@ describe('Filters Store', () => {
       ])
     })
 
-    it('handles API errors', async () => {
-      const mockError = new Error('Network error')
-      api.get.mockRejectedValue(mockError)
+    it('fetches and processes paginated categories for client v4 + server v5', async () => {
+      const { useServerStore } = await import('src/stores/server')
+      const serverStore = useServerStore()
+      serverStore.clientVersion.value = '4.20'
+      serverStore.serverVersion.value = '5.0'
+      serverStore.isLegacyClient.value = true
+      serverStore.isLegacyServer.value = false
+
+      api.get.mockResolvedValue({
+        data: {
+          count: 2,
+          next: null,
+          previous: null,
+          results: [
+            { id: 1, name: 'Internet' },
+            { id: 2, name: 'Multimedia' },
+          ],
+        },
+      })
+
+      const store = useFiltersStore()
+      await store.setCategories()
+
+      expect(api.get).toHaveBeenCalledWith(
+        `http://api/catalog/categories/?page_size=${Number.MAX_SAFE_INTEGER}`,
+        { headers: { Authorization: 'valid-token' } },
+      )
+      expect(store.categories).toEqual([
+        { id: 1, name: 'Internet' },
+        { id: 2, name: 'Multimedia' },
+      ])
+    })
+
+    it('handles IPC and API errors', async () => {
+      const ipcError = new Error('IPC error')
+      window.electronAPI.apps.getCategories.mockRejectedValue(ipcError)
 
       const store = useFiltersStore()
       await store.setCategories()
 
       expect(store.categories).toEqual([])
+      expect(mockNotifyError).toHaveBeenCalledWith(ipcError)
+
+      const { useServerStore } = await import('src/stores/server')
+      const serverStore = useServerStore()
+      serverStore.isLegacyClient.value = true
+
+      const netError = new Error('Network error')
+      api.get.mockRejectedValue(netError)
+
+      await store.setCategories()
+
+      expect(store.categories).toEqual([])
+      expect(mockNotifyError).toHaveBeenCalledWith(netError)
     })
   })
 })
