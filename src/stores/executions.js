@@ -31,6 +31,7 @@ export const useExecutionsStore = defineStore('executions', () => {
 
   const colorizeJson = (obj) => {
     const jsonStr = JSON.stringify(obj, null, 2)
+    if (!jsonStr) return String(obj)
     let result = ''
     let inString = false
     let currentWord = ''
@@ -88,50 +89,63 @@ export const useExecutionsStore = defineStore('executions', () => {
   const getFriendlyDetails = (commandStr) => {
     if (!commandStr) return null
     const cmdLower = commandStr.toLowerCase().trim()
+    const parts = cmdLower.split(/\s+/)
+    const bin = parts[0] || ''
+    const arg1 = parts[1] || ''
 
     const isRawCommand =
-      cmdLower.startsWith('migasfree') ||
-      cmdLower.startsWith('/usr/bin/migasfree') ||
-      cmdLower.includes('--json') ||
-      cmdLower.includes('--update') ||
-      cmdLower.includes('--install') ||
-      cmdLower.includes('--remove') ||
-      cmdLower.includes('--communicate') ||
-      cmdLower.includes('--set')
+      bin === 'migasfree' ||
+      bin === '/usr/bin/migasfree' ||
+      bin === 'migasfree-tags' ||
+      bin === '/usr/bin/migasfree-tags' ||
+      parts.some((p) =>
+        [
+          '--json',
+          '--update',
+          '--install',
+          '--remove',
+          '--communicate',
+          '--set',
+        ].includes(p),
+      )
 
     if (!isRawCommand) {
       return null
     }
 
-    if (cmdLower.includes('sync') || cmdLower.includes('--update')) {
+    if (arg1 === 'sync' || parts.includes('--update')) {
       return {
         command: gettext.$gettext('Synchronization'),
         icon: 'mdi-sync',
       }
     }
 
-    if (cmdLower.includes('install') || cmdLower.includes('--install')) {
+    if (arg1 === 'install' || parts.includes('--install')) {
       return {
         command: gettext.$gettext('Install'),
         icon: 'mdi-download',
       }
     }
 
-    if (cmdLower.includes('purge') || cmdLower.includes('--remove')) {
+    if (arg1 === 'purge' || parts.includes('--remove')) {
       return {
         command: gettext.$gettext('Uninstall'),
         icon: 'mdi-delete',
       }
     }
 
-    if (cmdLower.includes('tags') || cmdLower.includes('migasfree-tags')) {
-      if (cmdLower.includes('--communicate')) {
+    if (
+      arg1 === 'tags' ||
+      bin === 'migasfree-tags' ||
+      bin === '/usr/bin/migasfree-tags'
+    ) {
+      if (parts.includes('--communicate')) {
         return {
           command: gettext.$gettext('Communicate Tags'),
           icon: 'mdi-comment-processing',
         }
       }
-      if (cmdLower.includes('--set')) {
+      if (parts.includes('--set')) {
         return {
           command: gettext.$gettext('Set Tags'),
           icon: 'mdi-cog-transfer',
@@ -174,7 +188,6 @@ export const useExecutionsStore = defineStore('executions', () => {
             text: '',
             error: '',
           }
-          lastId.value = activeTask.id
         } else {
           // Clear text/error before re-attaching, as we'll get the full buffer re-streamed
           items.value[activeTask.id].text = ''
@@ -182,6 +195,7 @@ export const useExecutionsStore = defineStore('executions', () => {
           items.value[activeTask.id].command = friendlyText
           items.value[activeTask.id].icon = friendlyIcon
         }
+        lastId.value = activeTask.id
 
         // Call run with existingTaskId to re-attach listeners and fetch logs
         run(
@@ -219,6 +233,97 @@ export const useExecutionsStore = defineStore('executions', () => {
     ])
   }
 
+  const isSyncCommand = (command, args = []) => {
+    const bin = (command || '').toLowerCase()
+    const isMigasfreeBin =
+      bin === 'migasfree' ||
+      bin === '/usr/bin/migasfree' ||
+      bin.endsWith('\\migasfree.exe') ||
+      bin.endsWith('\\migasfree.cmd')
+    return (
+      isMigasfreeBin &&
+      Array.isArray(args) &&
+      (args[0] === 'sync' || args.includes('--update'))
+    )
+  }
+
+  const processOutputLine = (rawLine, executionKey) => {
+    const line = rawLine.replace(/\r$/, '')
+    if (!line.trim()) return
+
+    try {
+      if (line.startsWith('{') && line.endsWith('}')) {
+        const obj = JSON.parse(line)
+        if (obj && typeof obj === 'object') {
+          if (obj.type === 'log') {
+            let msg = typeof obj.message === 'string' ? obj.message : ''
+            const lowerMsg = msg.toLowerCase()
+            if (
+              lowerMsg.includes('error') ||
+              lowerMsg.includes('failed') ||
+              lowerMsg.includes('falló')
+            ) {
+              msg = `\x1b[1;31m${msg}\x1b[0m`
+            } else if (
+              lowerMsg.includes('warn') ||
+              lowerMsg.includes('advertencia')
+            ) {
+              msg = `\x1b[33m${msg}\x1b[0m`
+            }
+            appendExecutionText(msg + '\n', executionKey)
+          } else if (obj.type === 'progress') {
+            if (items.value[executionKey]) {
+              if (obj.percent !== undefined) {
+                items.value[executionKey].percent = obj.percent
+              }
+              if (obj.stage) {
+                items.value[executionKey].stage = obj.stage
+              }
+            }
+            if (obj.message) {
+              const lineDivider = `\n\x1b[90m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯\x1b[0m\n`
+              appendExecutionText(
+                `${lineDivider}\x1b[1;34m➔\x1b[0m \x1b[1m${obj.message}\x1b[0m\n\n`,
+                executionKey,
+              )
+            }
+          } else if (obj.type === 'traits') {
+            const label = gettext.$gettext('Detected hardware/system traits:')
+            const title = `\x1b[1;36m➔ [Traits] ${label}\x1b[0m\n`
+            const formatted =
+              obj.data !== undefined ? colorizeJson(obj.data) : ''
+            appendExecutionText(`${title}${formatted}\n`, executionKey)
+          } else if (obj.type === 'status') {
+            const msg = typeof obj.message === 'string' ? obj.message : ''
+            if (obj.stage === 'ok') {
+              appendExecutionText(
+                `\x1b[1;32m✓ [OK] ${msg}\x1b[0m\n`,
+                executionKey,
+              )
+            } else if (obj.stage === 'failed') {
+              appendExecutionText(
+                `\x1b[1;31m✗ [ERROR] ${msg}\x1b[0m\n`,
+                executionKey,
+              )
+            } else {
+              appendExecutionText(`${msg}\n`, executionKey)
+            }
+          } else {
+            appendExecutionText(
+              (obj.message || JSON.stringify(obj)) + '\n',
+              executionKey,
+            )
+          }
+          return
+        }
+      }
+    } catch {
+      // fallback to raw text
+    }
+
+    appendExecutionText(line + '\n', executionKey)
+  }
+
   const run = ({ cmd, text, icon }, existingTaskId = null) => {
     if (isRunningCommand.value && !existingTaskId) {
       uiStore.notifyInfo(
@@ -228,6 +333,7 @@ export const useExecutionsStore = defineStore('executions', () => {
     }
 
     try {
+      resetExecutionError()
       startedCmd()
 
       // Generate unique command ID
@@ -237,7 +343,7 @@ export const useExecutionsStore = defineStore('executions', () => {
       let command, args, input, env
 
       if (typeof cmd === 'string') {
-        const parts = cmd.split(' ')
+        const parts = cmd.trim().split(/\s+/)
         command = parts[0]
         args = parts.slice(1)
       } else {
@@ -247,9 +353,8 @@ export const useExecutionsStore = defineStore('executions', () => {
         env = cmd.env
       }
 
-      if (!existingTaskId) {
-        addExecution({ command: text, icon })
-      }
+      const executionKey =
+        existingTaskId || addExecution({ command: text, icon })
 
       let stdoutBuffer = ''
 
@@ -265,176 +370,52 @@ export const useExecutionsStore = defineStore('executions', () => {
         stdoutBuffer = lines.pop()
 
         for (const rawLine of lines) {
-          const line = rawLine.replace(/\r$/, '')
-          if (!line.trim()) continue
-          try {
-            if (line.startsWith('{') && line.endsWith('}')) {
-              const obj = JSON.parse(line)
-              if (obj && typeof obj === 'object') {
-                if (obj.type === 'log') {
-                  let msg = obj.message
-                  const lowerMsg = msg.toLowerCase()
-                  if (
-                    lowerMsg.includes('error') ||
-                    lowerMsg.includes('failed') ||
-                    lowerMsg.includes('falló') ||
-                    lowerMsg.includes('error:')
-                  ) {
-                    msg = `\x1b[1;31m${msg}\x1b[0m`
-                  } else if (
-                    lowerMsg.includes('warn') ||
-                    lowerMsg.includes('advertencia')
-                  ) {
-                    msg = `\x1b[33m${msg}\x1b[0m`
-                  }
-                  appendExecutionText(msg + '\n')
-                } else if (obj.type === 'progress') {
-                  if (obj.percent !== undefined) {
-                    items.value[lastId.value].percent = obj.percent
-                  }
-                  if (obj.stage) {
-                    items.value[lastId.value].stage = obj.stage
-                  }
-                  if (obj.message) {
-                    const lineDivider = `\n\x1b[90m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯\x1b[0m\n`
-                    appendExecutionText(
-                      `${lineDivider}\x1b[1;34m➔\x1b[0m \x1b[1m${obj.message}\x1b[0m\n\n`,
-                    )
-                  }
-                } else if (obj.type === 'traits') {
-                  const title = `\x1b[1;36m➔ [Traits] Características de hardware/sistema detectadas:\x1b[0m\n`
-                  const formatted = colorizeJson(obj.data)
-                  appendExecutionText(`${title}${formatted}\n`)
-                } else if (obj.type === 'status') {
-                  if (obj.stage === 'ok') {
-                    appendExecutionText(
-                      `\x1b[1;32m✓ [OK] ${obj.message}\x1b[0m\n`,
-                    )
-                  } else if (obj.stage === 'failed') {
-                    appendExecutionText(
-                      `\x1b[1;31m✗ [ERROR] ${obj.message}\x1b[0m\n`,
-                    )
-                  } else {
-                    appendExecutionText(`${obj.message}\n`)
-                  }
-                } else {
-                  appendExecutionText(
-                    (obj.message || JSON.stringify(obj)) + '\n',
-                  )
-                }
-                continue
-              }
-            }
-          } catch {
-            // fallback to raw text
-          }
-          appendExecutionText(line + '\n')
+          processOutputLine(rawLine, executionKey)
         }
       })
 
       window.electronAPI.onCommandStderr(commandId, (data) => {
-        appendExecutionError(data)
-        appendExecutionText(data)
+        appendExecutionError(data, executionKey)
+        appendExecutionText(data, executionKey)
       })
 
       window.electronAPI.onCommandExit(commandId, async (code) => {
-        if (stdoutBuffer) {
-          const line = stdoutBuffer.replace(/\r$/, '')
-          stdoutBuffer = ''
-          try {
-            if (line.startsWith('{') && line.endsWith('}')) {
-              const obj = JSON.parse(line)
-              if (obj && typeof obj === 'object') {
-                if (obj.type === 'log') {
-                  let msg = obj.message
-                  const lowerMsg = msg.toLowerCase()
-                  if (
-                    lowerMsg.includes('error') ||
-                    lowerMsg.includes('failed') ||
-                    lowerMsg.includes('falló') ||
-                    lowerMsg.includes('error:')
-                  ) {
-                    msg = `\x1b[1;31m${msg}\x1b[0m`
-                  } else if (
-                    lowerMsg.includes('warn') ||
-                    lowerMsg.includes('advertencia')
-                  ) {
-                    msg = `\x1b[33m${msg}\x1b[0m`
-                  }
-                  appendExecutionText(msg + '\n')
-                } else if (obj.type === 'progress') {
-                  if (obj.percent !== undefined) {
-                    items.value[lastId.value].percent = obj.percent
-                  }
-                  if (obj.stage) {
-                    items.value[lastId.value].stage = obj.stage
-                  }
-                  if (obj.message) {
-                    const lineDivider = `\n\x1b[90m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯\x1b[0m\n`
-                    appendExecutionText(
-                      `${lineDivider}\x1b[1;34m➔\x1b[0m \x1b[1m${obj.message}\x1b[0m\n\n`,
-                    )
-                  }
-                } else if (obj.type === 'traits') {
-                  const title = `\x1b[1;36m➔ [Traits] Características de hardware/sistema detectadas:\x1b[0m\n`
-                  const formatted = colorizeJson(obj.data)
-                  appendExecutionText(`${title}${formatted}\n`)
-                } else if (obj.type === 'status') {
-                  if (obj.stage === 'ok') {
-                    appendExecutionText(
-                      `\x1b[1;32m✓ [OK] ${obj.message}\x1b[0m\n`,
-                    )
-                  } else if (obj.stage === 'failed') {
-                    appendExecutionText(
-                      `\x1b[1;31m✗ [ERROR] ${obj.message}\x1b[0m\n`,
-                    )
-                  } else {
-                    appendExecutionText(`${obj.message}\n`)
-                  }
-                } else {
-                  appendExecutionText(
-                    (obj.message || JSON.stringify(obj)) + '\n',
-                  )
-                }
-              }
-            } else {
-              appendExecutionText(line + '\n')
+        try {
+          if (stdoutBuffer) {
+            processOutputLine(stdoutBuffer, executionKey)
+            stdoutBuffer = ''
+          }
+
+          // Capture minimized state BEFORE any potential window.show() calls
+          const minimized = await window.electronAPI.isMinimized()
+
+          if (code !== 0) {
+            const message = `Error: ${code} ${typeof cmd === 'string' ? cmd : JSON.stringify(cmd)}`
+            uiStore.notifyError(message)
+            appendExecutionError(message, executionKey)
+            await window.electronAPI.show()
+          } else {
+            if (error.value !== '') {
+              uiStore.notifyError(stripAnsi(error.value))
             }
-          } catch {
-            appendExecutionText(line + '\n')
+            await packagesStore.setInstalledPackages()
           }
-        }
 
-        // Capture minimized state BEFORE any potential window.show() calls
-        const minimized = await window.electronAPI.isMinimized()
+          await setExecutions()
 
-        if (code !== 0) {
-          const message = `Error: ${code} ${typeof cmd === 'string' ? cmd : JSON.stringify(cmd)}`
-          uiStore.notifyError(message)
-          appendExecutionError(message)
-          await window.electronAPI.show()
-        } else if (error.value === '') {
-          packagesStore.setInstalledPackages()
-        } else {
-          uiStore.notifyError(stripAnsi(error.value))
+          if (isSyncCommand(command, args)) {
+            if (minimized) {
+              await window.electronAPI.close()
+            }
+
+            await doAfterSync()
+          }
+        } finally {
           resetExecutionError()
+          finishedCmd()
+          window.electronAPI.removeCommandListeners(commandId)
+          currentCommandId = null
         }
-
-        await setExecutions()
-        finishedCmd()
-
-        const cmdStr = typeof cmd === 'string' ? cmd : JSON.stringify(cmd)
-        if (cmdStr.includes('sync') || cmdStr.includes('--update')) {
-          if (minimized) {
-            await window.electronAPI.close()
-          }
-
-          doAfterSync()
-        }
-
-        // Clean up listeners
-        window.electronAPI.removeCommandListeners(commandId)
-        currentCommandId = null
       })
 
       // Spawn command via IPC (after listeners are set up)
@@ -443,29 +424,32 @@ export const useExecutionsStore = defineStore('executions', () => {
       // Ensure cleanup on any error during setup
       console.error('Error starting command:', err)
       uiStore.notifyError(err)
+      resetExecutionError()
       finishedCmd()
       currentCommandId = null
     }
   }
 
   const setExecutionsLog = (value) => {
-    if (value && typeof value === 'object') {
-      for (const key of Object.keys(value)) {
-        const item = value[key]
-        if (item && item.command) {
-          const friendly = getFriendlyDetails(item.command)
-          if (friendly) {
-            item.command = friendly.command
-            if (!item.icon || item.icon === 'mdi-console') {
-              item.icon = friendly.icon
-            }
+    const normalized =
+      value && typeof value === 'object' && !Array.isArray(value) ? value : {}
+
+    for (const key of Object.keys(normalized)) {
+      const item = normalized[key]
+      if (item && item.command) {
+        const friendly = getFriendlyDetails(item.command)
+        if (friendly) {
+          item.command = friendly.command
+          if (!item.icon || item.icon === 'mdi-console') {
+            item.icon = friendly.icon
           }
         }
       }
     }
-    items.value = value
-    if (Object.keys(value).length)
-      lastId.value = Object.keys(value)[Object.keys(value).length - 1]
+
+    items.value = normalized
+    const keys = Object.keys(normalized)
+    lastId.value = keys.length ? keys[keys.length - 1] : ''
   }
 
   const startedCmd = () => {
@@ -479,8 +463,9 @@ export const useExecutionsStore = defineStore('executions', () => {
   }
 
   const addExecution = ({ command, icon }) => {
-    lastId.value = new Date().toISOString()
-    items.value[lastId.value] = {
+    const id = new Date().toISOString()
+    lastId.value = id
+    items.value[id] = {
       command,
       icon,
       text: '',
@@ -489,17 +474,25 @@ export const useExecutionsStore = defineStore('executions', () => {
       stage: '',
     }
 
-    while (Object.keys(items.value).length > envConfigStore.executionsLimit)
+    const limit =
+      envConfigStore.executionsLimit > 0 ? envConfigStore.executionsLimit : 5
+    while (Object.keys(items.value).length > limit)
       delete items.value[Reflect.ownKeys(items.value)[0]]
+
+    return id
   }
 
-  const appendExecutionText = (text) => {
-    items.value[lastId.value]['text'] += text
+  const appendExecutionText = (text, key = lastId.value) => {
+    if (items.value[key]) {
+      items.value[key]['text'] += text
+    }
   }
 
-  const appendExecutionError = (text) => {
+  const appendExecutionError = (text, key = lastId.value) => {
     error.value += text
-    items.value[lastId.value]['error'] += text
+    if (items.value[key]) {
+      items.value[key]['error'] += text
+    }
   }
 
   const resetExecutionError = () => {
@@ -535,6 +528,7 @@ export const useExecutionsStore = defineStore('executions', () => {
       appendExecutionText('\n[Command cancelled by user]\n')
       uiStore.notifyInfo(gettext.$gettext('Command cancelled'))
       await setExecutions()
+      resetExecutionError()
       finishedCmd()
       window.electronAPI.removeCommandListeners(currentCommandId)
       currentCommandId = null

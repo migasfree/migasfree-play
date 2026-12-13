@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import { useExecutionsStore } from 'src/stores/executions'
 import { useEnvConfigStore } from 'src/stores/envConfig'
+import { usePackagesStore } from 'src/stores/packages'
 
 vi.mock('quasar', () => ({
   useQuasar: () => ({
@@ -39,8 +40,8 @@ vi.mock('src/stores/computer', () => {
   return { useComputerStore: () => store }
 })
 
-vi.mock('src/stores/packages', () => ({
-  usePackagesStore: () => ({
+vi.mock('src/stores/packages', () => {
+  const store = {
     get availableSet() {
       return new Set()
     },
@@ -50,8 +51,9 @@ vi.mock('src/stores/packages', () => ({
     setAvailablePackages: vi.fn(),
     setInventory: vi.fn(),
     setInstalledPackages: vi.fn(),
-  }),
-}))
+  }
+  return { usePackagesStore: () => store }
+})
 
 vi.mock('src/stores/ui', () => ({
   useUiStore: () => ({
@@ -462,6 +464,175 @@ describe('Executions Store', () => {
       // Complete command
       await exitCallback(0)
       expect(store.isRunningCommand).toBe(false)
+    })
+
+    it('updates lastId when re-attaching an active task already in persisted history', async () => {
+      const store = useExecutionsStore()
+      const taskId = 'task-persisted-123'
+
+      window.electronAPI.executions.read.mockResolvedValue({
+        [taskId]: {
+          command: 'migasfree sync',
+          icon: 'mdi-sync',
+          text: 'Earlier line\n',
+        },
+        'task-newer-456': {
+          command: 'migasfree info',
+          icon: 'mdi-information',
+          text: '',
+        },
+      })
+      let stdoutCb = null
+      window.electronAPI.onCommandStdout.mockImplementation((id, cb) => {
+        if (id === taskId) stdoutCb = cb
+        return () => {}
+      })
+      window.electronAPI.getActiveTasks.mockResolvedValue([
+        {
+          id: taskId,
+          command: 'migasfree',
+          args: ['sync'],
+          status: 'running',
+          stdout: '',
+          stderr: '',
+        },
+      ])
+
+      await store.getExecutions()
+      stdoutCb('{"type":"progress","percent":75}\n')
+
+      expect(store.lastId).toBe(taskId)
+      expect(store.isRunningCommand).toBe(true)
+      expect(store.items[taskId].percent).toBe(75)
+    })
+  })
+
+  describe('Blocker 7 & OE-5 regressions', () => {
+    it('resets sticky error across runs and calls setInstalledPackages on success after prior failure', async () => {
+      const store = useExecutionsStore()
+      const packagesStore = usePackagesStore()
+
+      let stderrCb = null
+      let exitCb = null
+      window.electronAPI.onCommandStderr.mockImplementation((id, cb) => {
+        stderrCb = cb
+        return () => {}
+      })
+      window.electronAPI.onCommandExit.mockImplementation((id, cb) => {
+        exitCb = cb
+        return () => {}
+      })
+
+      // First command fails with stderr
+      vi.spyOn(Date, 'now').mockReturnValue(1001)
+      store.run({
+        cmd: { command: 'migasfree', args: ['install', 'bad-pkg'] },
+        text: 'Install',
+        icon: 'mdi-download',
+      })
+      stderrCb('Failure in stderr\n')
+      expect(store.error).toContain('Failure in stderr')
+      await exitCb(1)
+
+      // Error is cleared after command finishes and not sticky for next run
+      expect(store.error).toBe('')
+
+      // Second command succeeds
+      vi.spyOn(Date, 'now').mockReturnValue(1002)
+      store.run({
+        cmd: { command: 'migasfree', args: ['install', 'good-pkg'] },
+        text: 'Install',
+        icon: 'mdi-download',
+      })
+      await exitCb(0)
+
+      expect(packagesStore.setInstalledPackages).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not treat package names containing sync (e.g. rsync) as a sync command', async () => {
+      const store = useExecutionsStore()
+      const packagesStore = usePackagesStore()
+      vi.spyOn(Date, 'now').mockReturnValue(2002)
+
+      let exitCb = null
+      window.electronAPI.onCommandExit.mockImplementation((id, cb) => {
+        exitCb = cb
+        return () => {}
+      })
+
+      store.run({
+        cmd: { command: 'migasfree', args: ['install', '--json', 'rsync'] },
+        text: 'Install',
+        icon: 'mdi-download',
+      })
+
+      await exitCb(0)
+
+      expect(packagesStore.setInstalledPackages).toHaveBeenCalledTimes(1)
+      expect(packagesStore.setAvailablePackages).not.toHaveBeenCalled()
+    })
+
+    it('getExecutions parses migasfree install rsync as Install and tolerates null storage', async () => {
+      const store = useExecutionsStore()
+
+      window.electronAPI.executions.read.mockResolvedValue(null)
+      window.electronAPI.getActiveTasks.mockResolvedValue([
+        {
+          id: 'install-rsync-1',
+          command: 'migasfree',
+          args: ['--install', '--package=rsync'],
+          status: 'running',
+          stdout: '',
+          stderr: '',
+        },
+      ])
+      window.electronAPI.onCommandExit.mockImplementation(() => () => {})
+
+      await store.getExecutions()
+
+      expect(store.lastId).toBe('install-rsync-1')
+      expect(store.items['install-rsync-1'].command).toBe('Install')
+    })
+
+    it('flushes buffered NDJSON lines on exit and releases running lock in finally even if callback fails', async () => {
+      const store = useExecutionsStore()
+      const packagesStore = usePackagesStore()
+      const commandId = '3003'
+      vi.spyOn(Date, 'now').mockReturnValue(Number(commandId))
+
+      let stdoutCb = null
+      let exitCb = null
+      window.electronAPI.onCommandStdout.mockImplementation((id, cb) => {
+        stdoutCb = cb
+        return () => {}
+      })
+      window.electronAPI.onCommandExit.mockImplementation((id, cb) => {
+        exitCb = cb
+        return () => {}
+      })
+      packagesStore.setInstalledPackages.mockRejectedValueOnce(
+        new Error('refresh boom'),
+      )
+
+      store.run({
+        cmd: { command: 'migasfree', args: ['install', '--json', 'htop'] },
+        text: 'Install',
+        icon: 'mdi-download',
+      })
+
+      // Send partial buffered line without trailing newline
+      stdoutCb(
+        '{"type":"log","message":"Installing htop"}\n{"type":"progress","percent":99}',
+      )
+
+      await expect(exitCb(0)).rejects.toThrow('refresh boom')
+
+      expect(store.items[store.lastId].text).toContain('Installing htop')
+      expect(store.items[store.lastId].percent).toBe(99)
+      expect(store.isRunningCommand).toBe(false)
+      expect(window.electronAPI.removeCommandListeners).toHaveBeenCalledWith(
+        commandId,
+      )
     })
   })
 })
