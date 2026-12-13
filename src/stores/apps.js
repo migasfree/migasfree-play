@@ -60,7 +60,7 @@ export const useAppsStore = defineStore('apps', () => {
   // Returns the exclusive status of an app based on the priority hierarchy:
   // installed → unavailable → privileged → not_installed
   const getAppStatus = (app, packagesStore, userIsPrivileged) => {
-    const pkgs = app.packages_to_install
+    const pkgs = app?.packages_to_install || []
 
     if (
       pkgs.length > 0 &&
@@ -69,11 +69,14 @@ export const useAppsStore = defineStore('apps', () => {
       return 'installed'
     }
 
-    if (!pkgs.every((pkg) => packagesStore.availableSet.has(pkg))) {
+    if (
+      pkgs.length === 0 ||
+      !pkgs.every((pkg) => packagesStore.availableSet.has(pkg))
+    ) {
       return 'unavailable'
     }
 
-    if (app.level?.id === 'A' && !userIsPrivileged) {
+    if (app?.level?.id === 'A' && !userIsPrivileged) {
       return 'privileged'
     }
 
@@ -108,14 +111,16 @@ export const useAppsStore = defineStore('apps', () => {
 
     const results = apps.value.filter((app) => {
       // Category filter (if active)
-      if (categoryId && categoryId > 0 && app.category.id !== categoryId) {
+      if (categoryId && categoryId > 0 && app.category?.id !== categoryId) {
         return false
       }
 
       // Search filter (if active)
       if (pattern) {
-        const nameMatch = app.name.toLowerCase().includes(pattern)
-        const descMatch = app.description.toLowerCase().includes(pattern)
+        const nameMatch = (app.name || '').toLowerCase().includes(pattern)
+        const descMatch = (app.description || '')
+          .toLowerCase()
+          .includes(pattern)
         if (!nameMatch && !descMatch) return false
       }
 
@@ -149,15 +154,15 @@ export const useAppsStore = defineStore('apps', () => {
 
   const setApps = ({ value, project, baseDomain }) => {
     const results = []
-    value.forEach((item) => {
-      const pkg = item.packages_by_project.find(
-        (p) => p.project.name === project,
+    ;(value || []).forEach((item) => {
+      const pkg = item.packages_by_project?.find(
+        (p) => p.project?.name === project,
       )
       if (pkg) {
         results.push({
           ...item,
           icon: resolveIconUrl(item.icon, baseDomain),
-          packages_to_install: pkg.packages_to_install,
+          packages_to_install: pkg.packages_to_install || [],
         })
       }
     })

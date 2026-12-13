@@ -122,7 +122,7 @@
           </q-btn>
 
           <q-btn
-            v-if="!isAvailable"
+            v-if="isUnavailable"
             flat
             round
             dense
@@ -132,9 +132,10 @@
             :aria-label="$gettext('Not available')"
           >
             <q-tooltip>
-              {{ $gettext('Not available') }} ({{
-                unavailablePackages.join(', ')
-              }})
+              {{ $gettext('Not available')
+              }}<template v-if="unavailablePackages.length > 0">
+                ({{ unavailablePackages.join(', ') }})</template
+              >
             </q-tooltip>
           </q-btn>
         </div>
@@ -162,6 +163,7 @@ import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useGettext } from 'vue3-gettext'
 
+import { useAppsStore } from 'src/stores/apps'
 import { useComputerStore } from 'src/stores/computer'
 import { useExecutionsStore } from 'src/stores/executions'
 import { usePackagesStore } from 'src/stores/packages'
@@ -174,7 +176,7 @@ import { sanitizeMarkdownPlugin } from 'src/utils/sanitizeHtml'
 const props = defineProps({
   icon: { type: String, required: true },
   name: { type: String, required: true },
-  category: { type: String, required: true },
+  category: { type: String, required: false, default: '' },
   score: { type: Number, required: false, default: 0 },
   description: { type: String, required: false, default: '' },
   level: { type: String, required: false, default: 'U' },
@@ -185,6 +187,7 @@ defineEmits(['openlogin'])
 
 const { $gettext, interpolate } = useGettext()
 
+const appsStore = useAppsStore()
 const computerStore = useComputerStore()
 const executionsStore = useExecutionsStore()
 const packagesStore = usePackagesStore()
@@ -192,49 +195,50 @@ const authStore = useAuthStore()
 const uiStore = useUiStore()
 
 const { isRunningCommand } = storeToRefs(executionsStore)
-const { availableSet, installedSet } = storeToRefs(packagesStore)
+const { availableSet } = storeToRefs(packagesStore)
 const { userIsPrivileged } = storeToRefs(authStore)
 
 const { platform } = storeToRefs(computerStore)
 const { buildMigasfreeCommand } = useCommand()
 
-const truncatedDescription = computed(() => props.description.split('\n')[0])
+const truncatedDescription = computed(
+  () => (props.description || '').split('\n')[0],
+)
 
 const moreInfo = computed(() => {
-  const lines = props.description.split('\n')
+  const lines = (props.description || '').split('\n')
   const trimmed = lines.slice(1)
   return trimmed.join('\n')
 })
 
-const isInstalled = computed(
-  () =>
-    props.packages.length > 0 &&
-    props.packages.every((pkg) => installedSet.value.has(pkg)),
+const appStatus = computed(() =>
+  appsStore.getAppStatus(
+    {
+      packages_to_install: props.packages,
+      level: { id: props.level },
+    },
+    packagesStore,
+    userIsPrivileged.value,
+  ),
 )
 
-const isAvailable = computed(() =>
-  props.packages.every((pkg) => availableSet.value.has(pkg)),
-)
+const isInstalled = computed(() => appStatus.value === 'installed')
+
+const isUnavailable = computed(() => appStatus.value === 'unavailable')
 
 const unavailablePackages = computed(() =>
-  props.packages.filter((pkg) => !availableSet.value.has(pkg)),
+  (props.packages || []).filter((pkg) => !availableSet.value.has(pkg)),
 )
 
-const isInstallable = computed(
-  () =>
-    (props.level === 'U' || userIsPrivileged.value) &&
-    isAvailable.value &&
-    !isInstalled.value &&
-    props.packages.length > 0,
-)
+const isInstallable = computed(() => appStatus.value === 'not_installed')
 
 const isRemovable = computed(
-  () => isInstalled.value && (props.level === 'U' || userIsPrivileged.value),
+  () =>
+    appStatus.value === 'installed' &&
+    (props.level !== 'A' || userIsPrivileged.value),
 )
 
-const isPrivileged = computed(
-  () => isAvailable.value && props.level === 'A' && !userIsPrivileged.value,
-)
+const isPrivileged = computed(() => appStatus.value === 'privileged')
 
 const defaultIcon = computed(() => 'img/migasfree-play.svg')
 
@@ -260,6 +264,8 @@ const installApp = (name, packages) => {
 }
 
 const removeApp = (name, packages) => {
+  if (!packages?.length) return
+
   const cmd = buildMigasfreeCommand('remove', packages)
 
   if (platform.value === 'linux') {

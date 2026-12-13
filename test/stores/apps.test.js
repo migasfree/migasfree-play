@@ -346,4 +346,46 @@ describe('Apps Store', () => {
       '',
     ])
   })
+
+  it('returns unavailable when packages_to_install is empty and handles null app fields safely', async () => {
+    const store = useAppsStore()
+    const filtersStore = useFiltersStore()
+    const packagesStore = usePackagesStore()
+
+    packagesStore.available.value = ['firefox']
+    packagesStore.installed.value = []
+
+    expect(
+      store.getAppStatus(
+        { packages_to_install: [], level: { id: 'A' } },
+        packagesStore,
+        false,
+      ),
+    ).toBe('unavailable')
+
+    window.electronAPI.apps.getAvailable.mockResolvedValue([
+      {
+        id: 20,
+        name: null,
+        description: null,
+        category: null,
+        level: null,
+        packages_by_project: [
+          { project: { name: 'migasfree' }, packages_to_install: [] },
+        ],
+      },
+    ])
+
+    await store.loadApps()
+    filtersStore.selectedCategory.value = { id: 1, name: 'Internet' }
+    filtersStore.searchApp.value = 'firefox'
+    store.filterApps()
+    expect(store.filteredApps).toEqual([])
+
+    filtersStore.selectedCategory.value = null
+    filtersStore.searchApp.value = ''
+    filtersStore.appStatusFilter.value = 'unavailable'
+    store.filterApps()
+    expect(store.filteredApps.length).toBe(1)
+  })
 })

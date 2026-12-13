@@ -8,12 +8,12 @@
           v-for="item in paginatedItems"
           :key="item.id"
           :icon="item.icon || ''"
-          :name="item.name"
-          :category="item.category.name"
+          :name="item.name || ''"
+          :category="item.category?.name || ''"
           :score="item.score"
-          :description="item.description"
-          :packages="item.packages_to_install"
-          :level="item.level.id"
+          :description="item.description || ''"
+          :packages="item.packages_to_install || []"
+          :level="item.level?.id || 'U'"
           @openlogin="openLogin"
         />
       </div>
