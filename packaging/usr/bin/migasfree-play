@@ -6,12 +6,75 @@ then
     exit 1
 fi
 
-# Get original user and session type
-if [ -n "$SUDO_USER" ]
-then
-    ORIGINAL_UID=$(id -u "$SUDO_USER")
+detect_desktop_user() {
+    if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]
+    then
+        printf '%s\n' "$SUDO_USER"
+        return 0
+    fi
 
-    XDG_SESSION_TYPE=$(loginctl show-user "$SUDO_USER" -p Type --value 2>/dev/null)
+    if command -v loginctl > /dev/null 2>&1
+    then
+        local sid active type user
+        while read -r sid _rest
+        do
+            [ -n "$sid" ] || continue
+            active=$(loginctl show-session "$sid" -p Active --value 2>/dev/null)
+            type=$(loginctl show-session "$sid" -p Type --value 2>/dev/null)
+            if [ "$active" = "yes" ] && { [ "$type" = "x11" ] || [ "$type" = "wayland" ]; }
+            then
+                user=$(loginctl show-session "$sid" -p Name --value 2>/dev/null)
+                if [ -n "$user" ] && [ "$user" != "root" ]
+                then
+                    printf '%s\n' "$user"
+                    return 0
+                fi
+            fi
+        done < <(loginctl list-sessions --no-legend 2>/dev/null)
+    fi
+
+    if command -v who > /dev/null 2>&1
+    then
+        local who_user
+        who_user=$(who 2>/dev/null | awk '$1 != "root" && $2 ~ /^:/ { print $1; exit }')
+        if [ -n "$who_user" ]
+        then
+            printf '%s\n' "$who_user"
+            return 0
+        fi
+    fi
+
+    return 1
+}
+
+get_user_env_var() {
+    local user="$1"
+    local var_name="$2"
+    local pid val
+
+    for pid in $(pgrep -u "$user" 2>/dev/null)
+    do
+        if [ -r "/proc/$pid/environ" ]
+        then
+            val=$(tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | grep -m1 "^${var_name}=" | cut -d= -f2-)
+            if [ -n "$val" ]
+            then
+                printf '%s\n' "$val"
+                return 0
+            fi
+        fi
+    done
+
+    return 1
+}
+
+# Get original user and session type
+_TARGET_USER=$(detect_desktop_user)
+if [ -n "$_TARGET_USER" ]
+then
+    ORIGINAL_UID=$(id -u "$_TARGET_USER" 2>/dev/null)
+
+    XDG_SESSION_TYPE=$(loginctl show-user "$_TARGET_USER" -p Type --value 2>/dev/null)
     if [ -z "$XDG_SESSION_TYPE" ]
     then
       WAYLAND_COMPOSERS=(
@@ -33,7 +96,7 @@ then
 
       for _COMPOSITOR in "${WAYLAND_COMPOSERS[@]}"
       do
-          if pgrep -u "$SUDO_USER" -x "$_COMPOSITOR" > /dev/null
+          if pgrep -u "$_TARGET_USER" -x "$_COMPOSITOR" > /dev/null
           then
               XDG_SESSION_TYPE="wayland"
               break
@@ -46,19 +109,34 @@ then
       fi
     fi
 
-    export XDG_RUNTIME_DIR="/run/user/$ORIGINAL_UID"
-
-    if [ -z "$DISPLAY" ]
+    if [ -n "$ORIGINAL_UID" ]
     then
-        # shellcheck disable=SC2009
-        DISPLAY=$(ps -u "$SUDO_USER" e | grep -Eo 'DISPLAY=[^ ]+' | head -n1 | cut -d= -f2)
+        export XDG_RUNTIME_DIR="/run/user/$ORIGINAL_UID"
+    fi
+
+    if [ -z "${DISPLAY:-}" ]
+    then
+        DISPLAY=$(get_user_env_var "$_TARGET_USER" "DISPLAY")
         export DISPLAY="${DISPLAY:-:0}"
     fi
 
-    if [ "$XDG_SESSION_TYPE" = "wayland" ] && [ -z "$WAYLAND_DISPLAY" ]
+    if [ -z "${XAUTHORITY:-}" ] || [ ! -r "$XAUTHORITY" ]
     then
-        # shellcheck disable=SC2009
-        WAYLAND_DISPLAY=$(ps -u "$SUDO_USER" e | grep -Eo 'WAYLAND_DISPLAY=[^ ]+' | head -n1 | cut -d= -f2)
+        XAUTHORITY=$(get_user_env_var "$_TARGET_USER" "XAUTHORITY")
+        if [ -z "$XAUTHORITY" ]
+        then
+            _USER_HOME=$(getent passwd "$_TARGET_USER" 2>/dev/null | cut -d: -f6)
+            if [ -n "$_USER_HOME" ] && [ -r "$_USER_HOME/.Xauthority" ]
+            then
+                XAUTHORITY="$_USER_HOME/.Xauthority"
+            fi
+        fi
+        [ -n "$XAUTHORITY" ] && export XAUTHORITY
+    fi
+
+    if [ "$XDG_SESSION_TYPE" = "wayland" ] && [ -z "${WAYLAND_DISPLAY:-}" ]
+    then
+        WAYLAND_DISPLAY=$(get_user_env_var "$_TARGET_USER" "WAYLAND_DISPLAY")
         export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}"
     fi
 
@@ -66,7 +144,7 @@ then
     # echo "DISPLAY: $DISPLAY"
     # [ "$XDG_SESSION_TYPE" = "wayland" ] && echo "WAYLAND_DISPLAY: $WAYLAND_DISPLAY"
 else
-    # if not SUDO_USER, X11 by default
+    # if no desktop user detected, X11 by default
     XDG_SESSION_TYPE="${XDG_SESSION_TYPE:-x11}"
 fi
 
@@ -175,12 +253,7 @@ then
     # Ensure temp file is removed on exit
     trap 'rm -f "$_FILE"' EXIT
 
-    if [ "$XDG_SESSION_TYPE" = "wayland" ]
-    then
-        _CRON_ENTRY="$_TIME * * * export WAYLAND_DISPLAY=$WAYLAND_DISPLAY; export XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR; export DISPLAY=$DISPLAY; $_TASK"
-    else
-        _CRON_ENTRY="$_TIME * * * export DISPLAY=$DISPLAY; $_TASK"
-    fi
+    _CRON_ENTRY="$_TIME * * * $_TASK"
 
     crontab -l | grep --invert-match "$_TASK" > "$_FILE" || :
     if ! grep -Fxq "$_CRON_ENTRY" "$_FILE"
@@ -199,14 +272,28 @@ then
     [ "$_DEBUG" = "debug" ] && export ELECTRON_ENABLE_LOGGING=1
 
     # Enable root in X server display
-    if [ -n "$DISPLAY" ]
+    if [ -n "${DISPLAY:-}" ] && command -v xhost > /dev/null 2>&1
     then
-        if [ -n "$SUDO_USER" ]
+        if [ -n "${_TARGET_USER:-}" ]
         then
-            su "$SUDO_USER" -c "xhost si:localuser:root" 2>/dev/null || \
-            su "$SUDO_USER" -c "xhost +local:root" 2>/dev/null || true
+            if command -v runuser > /dev/null 2>&1
+            then
+                if [ -n "${XAUTHORITY:-}" ]
+                then
+                    runuser -u "$_TARGET_USER" -- env DISPLAY="$DISPLAY" XAUTHORITY="$XAUTHORITY" xhost si:localuser:root 2>/dev/null || true
+                else
+                    runuser -u "$_TARGET_USER" -- env DISPLAY="$DISPLAY" xhost si:localuser:root 2>/dev/null || true
+                fi
+            else
+                if [ -n "${XAUTHORITY:-}" ]
+                then
+                    su -s /bin/sh --whitelist-environment=DISPLAY,XAUTHORITY "$_TARGET_USER" -c 'xhost si:localuser:root' 2>/dev/null || true
+                else
+                    su -s /bin/sh --whitelist-environment=DISPLAY "$_TARGET_USER" -c 'xhost si:localuser:root' 2>/dev/null || true
+                fi
+            fi
         else
-            xhost si:localuser:root 2>/dev/null || xhost +local:root 2>/dev/null || true
+            xhost si:localuser:root 2>/dev/null || true
         fi
     fi
 
