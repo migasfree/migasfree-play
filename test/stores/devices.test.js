@@ -164,6 +164,30 @@ describe('Devices Store', () => {
 
       expect(window.electronAPI.devices.getAssigned).toHaveBeenCalled()
     })
+
+    it('normalizes real v5 data.logical payload via IPC', async () => {
+      window.electronAPI.devices.getAssigned.mockResolvedValue({
+        default: 10,
+        logical: [{ HP_LaserJet: { id: 10, name: 'HP LaserJet' } }],
+      })
+      window.electronAPI.devices.getAvailable.mockResolvedValue([
+        {
+          id: 100,
+          name: 'HP LaserJet',
+          model: { name: 'LaserJet', manufacturer: { name: 'HP' } },
+          data: { NAME: 'Printer 1' },
+        },
+      ])
+
+      const store = useDevicesStore()
+      await store.computerDevices()
+
+      expect(window.electronAPI.devices.getAssigned).toHaveBeenCalled()
+      expect(window.electronAPI.devices.getAvailable).toHaveBeenCalled()
+      expect(store.devices).toHaveLength(1)
+      expect(store.devices[0].id).toBe(100)
+      expect(store.devices[0]['x-type']).toBe('assigned')
+    })
   })
 
   describe('getAvailableDevices()', () => {

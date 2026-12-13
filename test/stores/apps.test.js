@@ -388,4 +388,48 @@ describe('Apps Store', () => {
     store.filterApps()
     expect(store.filteredApps.length).toBe(1)
   })
+
+  it('fetches apps via HTTP API when isLegacyClient is true', async () => {
+    const store = useAppsStore()
+    const serverStore = useServerStore()
+    serverStore.clientVersion = '4.20'
+    serverStore.initialUrl.token = 'https://api.example.com/api/v1/token'
+    serverStore.initialUrl.baseDomain = 'https://api.example.com'
+
+    api.get.mockResolvedValue({
+      data: {
+        results: [
+          {
+            id: 99,
+            name: 'Legacy App',
+            description: 'Fetched over HTTP',
+            icon: '/pub/catalog_icons/legacy.png',
+            category: { id: 1, name: 'Internet' },
+            packages_by_project: [
+              {
+                project: { name: 'migasfree' },
+                packages_to_install: ['legacy'],
+              },
+            ],
+          },
+        ],
+      },
+    })
+
+    await store.loadApps()
+
+    expect(window.electronAPI.apps.getAvailable).not.toHaveBeenCalled()
+    expect(api.get).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'https://api.example.com/api/v1/token/apps/computer-123',
+      ),
+      expect.objectContaining({
+        headers: expect.objectContaining({ Authorization: expect.any(String) }),
+      }),
+    )
+    expect(store.apps).toHaveLength(1)
+    expect(store.apps[0].icon).toBe(
+      'https://api.example.com/pub/catalog_icons/legacy.png',
+    )
+  })
 })

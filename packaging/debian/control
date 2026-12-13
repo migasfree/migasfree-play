@@ -9,6 +9,6 @@ Homepage: https://github.com/migasfree/migasfree-play
 Package: migasfree-play
 Architecture: any
 Section: admin
-Depends: migasfree-client (>= 4.20), sudo, bash, cron, curl, util-linux, x11-xserver-utils, nodejs (>= 18)
+Depends: migasfree-client (>= 4.20), sudo, bash, cron, curl, util-linux, x11-xserver-utils
 Description: Desktop graphical interface for Migasfree
  Enables end-users to securely manage software catalogs, devices, and client synchronization.

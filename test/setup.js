@@ -7,6 +7,7 @@ import { vi } from 'vitest'
 // Mock window.electronAPI for renderer tests
 global.window = global.window || {}
 global.window.electronAPI = {
+  // App State & Control
   getSyncAfterStart: vi.fn().mockResolvedValue(false),
   getPlatform: vi.fn().mockResolvedValue('linux'),
   getEnvConfig: vi.fn().mockResolvedValue({
@@ -15,13 +16,21 @@ global.window.electronAPI = {
     password: 'migasfree-play',
   }),
   setCanExit: vi.fn(),
+  log: vi.fn(),
+
+  // Window Control
   show: vi.fn().mockResolvedValue(undefined),
   isMinimized: vi.fn().mockResolvedValue(false),
   close: vi.fn().mockResolvedValue(undefined),
+  onTriggerSync: vi.fn().mockReturnValue(() => {}),
+
+  // Auto Update
   onUpdateAvailable: vi.fn().mockReturnValue(() => {}),
   relaunchApp: vi.fn(),
   startUpdatePolling: vi.fn(),
   stopUpdatePolling: vi.fn(),
+
+  // Command Execution
   spawnCommand: vi.fn(),
   killCommand: vi.fn(),
   getActiveTasks: vi.fn().mockResolvedValue([]),
@@ -29,47 +38,59 @@ global.window.electronAPI = {
   onCommandStderr: vi.fn().mockReturnValue(() => {}),
   onCommandExit: vi.fn().mockReturnValue(() => {}),
   removeCommandListeners: vi.fn(),
-  log: vi.fn(),
+  clearCommandListeners: vi.fn(),
 
-  // Nested APIs
-  preferences: {
-    read: vi.fn(),
-    write: vi.fn(),
-    getClientInfo: vi.fn(),
-    getProtocol: vi.fn(),
-    canManageDevices: vi.fn(),
-    getServerInfo: vi.fn(),
-  },
-  tags: {
-    get: vi.fn(),
-  },
+  // Domain APIs (matching src-electron/electron-preload.js 1:1)
   packages: {
     getAvailable: vi.fn(),
     getInstalled: vi.fn(),
     getInventory: vi.fn(),
   },
+  preferences: {
+    read: vi.fn(),
+    write: vi.fn(),
+    getServerInfo: vi.fn(),
+    getClientInfo: vi.fn(),
+    getProtocol: vi.fn(),
+    canManageDevices: vi.fn(),
+  },
   computer: {
-    getData: vi.fn(),
     getId: vi.fn(),
-    getLabel: vi.fn(),
     getInfo: vi.fn(),
     getCidAttribute: vi.fn(),
     getAssignedAttributes: vi.fn(),
     getNetwork: vi.fn(),
     register: vi.fn(),
   },
+  token: {
+    read: vi.fn(),
+    write: vi.fn(),
+    request: vi.fn(),
+  },
   executions: {
     read: vi.fn(),
     write: vi.fn(),
   },
-  token: {
-    read: vi.fn(),
-    write: vi.fn(),
-    remove: vi.fn(),
+  tags: {
+    get: vi.fn(),
+  },
+  apps: {
+    getAvailable: vi.fn(),
+    getCategories: vi.fn(),
+  },
+  devices: {
+    getAvailable: vi.fn(),
+    getLogical: vi.fn(),
+    getAssigned: vi.fn(),
+    assign: vi.fn(),
+    setDefault: vi.fn(),
   },
   user: {
-    isPrivileged: vi.fn(),
     check: vi.fn(),
+  },
+  theme: {
+    shouldUseDarkColors: vi.fn().mockResolvedValue(false),
+    onNativeThemeUpdated: vi.fn().mockReturnValue(() => {}),
   },
 }
 
