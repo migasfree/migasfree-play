@@ -7,6 +7,7 @@ import {
   debug,
   getClientVersion,
   getConfInfo,
+  setTrustedMigasfreeHost,
 } from '../python-utils.js'
 import {
   validatePreferencesContent,
@@ -101,12 +102,16 @@ ret = {
 }
 print(json.dumps(ret))`
         const results = await pythonExecute(code)
-        return JSON.parse(results)
+        const parsed = JSON.parse(results)
+        setTrustedMigasfreeHost(parsed?.server)
+        return parsed
       }
 
       const conf = await getConfInfo()
+      const server = conf.server || 'localhost'
+      setTrustedMigasfreeHost(server)
       return {
-        server: conf.server || 'localhost',
+        server,
         uuid: conf.uuid,
         project: conf.project,
         computer_name: conf.computer_name,

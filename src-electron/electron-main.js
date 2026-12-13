@@ -33,6 +33,8 @@ import {
   getClientVersion,
   getMigasfreeBinary,
   quoteCmdArg,
+  extractHostname,
+  getTrustedMigasfreeHost,
 } from './python-utils.js'
 import registerUserHandlers from './handlers/user.js'
 import registerAppsHandlers from './handlers/apps.js'
@@ -525,7 +527,18 @@ ipcMain.handle('command:get-active', () => {
   return tasks
 })
 
-app.commandLine.appendSwitch('ignore-certificate-errors')
+app.on(
+  'certificate-error',
+  (event, _webContents, url, _error, _certificate, callback) => {
+    const trustedHost = getTrustedMigasfreeHost()
+    if (trustedHost && extractHostname(url) === trustedHost) {
+      event.preventDefault()
+      callback(true)
+      return
+    }
+    callback(false)
+  },
+)
 
 const gotTheLock = app.requestSingleInstanceLock()
 

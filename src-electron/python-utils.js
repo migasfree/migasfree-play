@@ -179,6 +179,27 @@ const pythonExecute = async (code, args = []) => {
 
 let clientVersionPromise = null
 let confInfoPromise = null
+let trustedMigasfreeHost = null
+
+const extractHostname = (serverOrUrl) => {
+  if (typeof serverOrUrl !== 'string') return null
+  const trimmed = serverOrUrl.trim()
+  if (!trimmed) return null
+  try {
+    const withScheme = trimmed.includes('://') ? trimmed : `https://${trimmed}`
+    return new URL(withScheme).hostname.toLowerCase() || null
+  } catch {
+    return null
+  }
+}
+
+const setTrustedMigasfreeHost = (serverOrUrl) => {
+  const host = extractHostname(serverOrUrl)
+  if (host) trustedMigasfreeHost = host
+  return trustedMigasfreeHost
+}
+
+const getTrustedMigasfreeHost = () => trustedMigasfreeHost
 
 const getClientVersion = () => {
   if (!clientVersionPromise) {
@@ -238,4 +259,7 @@ export {
   getScriptsPath,
   getMigasfreeBinary,
   quoteCmdArg,
+  extractHostname,
+  setTrustedMigasfreeHost,
+  getTrustedMigasfreeHost,
 }
