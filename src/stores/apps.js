@@ -31,7 +31,7 @@ export const useAppsStore = defineStore('apps', () => {
     const { initialUrl, isLegacyClient } = storeToRefs(serverStore)
     const { token } = storeToRefs(authStore)
 
-    if (!cid.value) return
+    if (!computerStore.isRegistered) return
 
     try {
       let data
@@ -169,8 +169,18 @@ export const useAppsStore = defineStore('apps', () => {
     apps.value = results
   }
 
+  const unwrapRef = (val) =>
+    val && typeof val === 'object' && 'value' in val ? val.value : val
+
   watch(
-    () => useAuthStore().userIsPrivileged,
+    () => {
+      const packagesStore = usePackagesStore()
+      return [
+        useAuthStore().userIsPrivileged,
+        unwrapRef(packagesStore.installed),
+        unwrapRef(packagesStore.available),
+      ]
+    },
     () => {
       filterApps()
     },

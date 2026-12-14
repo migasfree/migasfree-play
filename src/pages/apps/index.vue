@@ -26,6 +26,7 @@ import PageLayout from 'components/PageLayout.vue'
 
 import { useAppsStore } from 'src/stores/apps'
 import { useFiltersStore } from 'src/stores/filters'
+import { usePackagesStore } from 'src/stores/packages'
 import { usePageSync } from 'src/composables/usePageSync'
 import { appIcon } from 'src/composables/element'
 
@@ -33,13 +34,19 @@ const { $gettext } = useGettext()
 
 const appsStore = useAppsStore()
 const filtersStore = useFiltersStore()
+const packagesStore = usePackagesStore()
 
 const { apps, filteredApps } = storeToRefs(appsStore)
 
 useMeta({ title: $gettext('Apps') })
 
 const { isUpdating, sync } = usePageSync(async () => {
-  await Promise.all([appsStore.loadApps(), filtersStore.setCategories()])
+  await Promise.all([
+    appsStore.loadApps(),
+    filtersStore.setCategories(),
+    packagesStore.setAvailablePackages(),
+  ])
+  await packagesStore.setInstalledPackages(appsStore.getAppsPackages)
 })
 
 onMounted(() => {

@@ -432,4 +432,36 @@ describe('Apps Store', () => {
       'https://api.example.com/pub/catalog_icons/legacy.png',
     )
   })
+
+  it('skips loadApps when computer is unregistered (cid === "0")', async () => {
+    const store = useAppsStore()
+    const computerStore = useComputerStore()
+    computerStore.cid.value = '0'
+
+    await store.loadApps()
+
+    expect(window.electronAPI.apps.getAvailable).not.toHaveBeenCalled()
+    expect(api.get).not.toHaveBeenCalled()
+    expect(store.apps).toEqual([])
+  })
+
+  it('automatically refilters apps when packagesStore installed/available change', async () => {
+    const store = useAppsStore()
+    const filtersStore = useFiltersStore()
+    const packagesStore = usePackagesStore()
+
+    packagesStore.available.value = ['firefox', 'vlc', 'gimp']
+    packagesStore.installed.value = []
+
+    await store.loadApps()
+    filtersStore.appStatusFilter.value = 'installed'
+    store.filterApps()
+    expect(store.filteredApps).toHaveLength(0)
+
+    packagesStore.installed.value = ['vlc']
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(store.filteredApps).toHaveLength(1)
+    expect(store.filteredApps[0].name).toBe('VLC')
+  })
 })
