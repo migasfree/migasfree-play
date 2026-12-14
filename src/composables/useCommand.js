@@ -37,11 +37,15 @@ export function useCommand() {
         'tags-set': ['--set', packages.length ? packages.join(' ') : ''],
       }
 
+      if (!(action in legacyArgs)) {
+        throw new Error(`Unsupported command action: ${action}`)
+      }
+
       if (action.startsWith('tags-')) {
         cmd.command = 'migasfree-tags'
-        cmd.args = legacyArgs[action] || []
+        cmd.args = legacyArgs[action]
       } else {
-        cmd.args = legacyArgs[action] || []
+        cmd.args = legacyArgs[action]
       }
     } else {
       const modernActions = {

@@ -103,11 +103,11 @@ export const useAuthStore = defineStore('auth', () => {
     } catch (error) {
       if (!error.response) return { error: 'no_connection' }
       if (
+        error.response.status === 401 ||
         error.response.status === 403 ||
         (error.message || '').includes('token_invalid')
       ) {
-        await window.electronAPI.token.write({ token: '' })
-        setTokenChecked(false)
+        await clearToken()
         return { error: 'token_invalid' }
       }
       return { error: 'token_invalid' }

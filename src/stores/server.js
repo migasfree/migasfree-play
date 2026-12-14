@@ -73,6 +73,7 @@ export const useServerStore = defineStore('server', () => {
         try {
           const { data } = await api.post(url)
           serverVersion.value = data.version
+          organization.value = data.organization || ''
         } catch (postError) {
           uiStore.notifyError(postError)
         }

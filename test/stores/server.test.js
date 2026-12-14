@@ -159,6 +159,23 @@ describe('Server Store', () => {
       expect(store.serverVersion).toBe('5.5')
       expect(store.organization).toBe('TestOrg')
     })
+
+    it('preserves organization on 405 POST fallback', async () => {
+      const store = useServerStore()
+      store.protocol = 'https'
+      store.host = 'api.example.com'
+      store.setInitialUrl()
+
+      api.get.mockRejectedValue({ response: { status: 405 } })
+      api.post.mockResolvedValue({
+        data: { version: '4.20', organization: 'LegacyOrg' },
+      })
+
+      await store.serverInfo()
+
+      expect(store.serverVersion).toBe('4.20')
+      expect(store.organization).toBe('LegacyOrg')
+    })
   })
 
   describe('apiProtocol()', () => {

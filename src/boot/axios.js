@@ -4,8 +4,6 @@ import axios from 'axios'
 
 import { usePreferencesStore } from 'src/stores/preferences'
 
-export const cancelSource = axios.CancelToken.source()
-
 const api = axios.create()
 
 // Override console to ensure logs reach the main process log file
@@ -88,7 +86,6 @@ export default boot(({ app, store }) => {
       )},${lang.split('_')[0]};q=0.9`
 
       // config.timeout = 10000
-      config.cancelToken = cancelSource.token
 
       const message = `[ REQUEST ] ${config.url} ${JSON.stringify(config.params)} ${JSON.stringify(redactHeaders(config.headers))}`
       console.debug(message)

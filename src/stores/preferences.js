@@ -22,6 +22,7 @@ export const usePreferencesStore = defineStore('preferences', () => {
   const showHelp = ref(true)
   const darkMode = ref('system')
   const showDarkMode = ref(true)
+  let removeNativeThemeListener = null
 
   const applyDarkMode = async (value) => {
     if (value === 'system') {
@@ -51,12 +52,18 @@ export const usePreferencesStore = defineStore('preferences', () => {
       await applyDarkMode(data.dark_mode)
 
       if (window.electronAPI?.theme?.onNativeThemeUpdated) {
-        window.electronAPI.theme.onNativeThemeUpdated(async () => {
-          if (darkMode.value === 'system') {
-            const isDark = await window.electronAPI.theme.shouldUseDarkColors()
-            Dark.set(isDark)
-          }
-        })
+        if (typeof removeNativeThemeListener === 'function') {
+          removeNativeThemeListener()
+          removeNativeThemeListener = null
+        }
+        removeNativeThemeListener =
+          window.electronAPI.theme.onNativeThemeUpdated(async () => {
+            if (darkMode.value === 'system') {
+              const isDark =
+                await window.electronAPI.theme.shouldUseDarkColors()
+              Dark.set(isDark)
+            }
+          })
       }
     } catch (error) {
       uiStore.notifyError(error)

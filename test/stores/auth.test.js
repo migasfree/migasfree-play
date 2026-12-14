@@ -199,6 +199,22 @@ describe('Auth Store', () => {
       await store.checkToken()
 
       expect(store.isTokenChecked).toBe(false)
+      expect(store.token).toBe('')
+      expect(window.electronAPI.token.write).toHaveBeenCalledWith({ token: '' })
+    })
+
+    it('clears stale token on 401 response', async () => {
+      api.get.mockRejectedValue({ response: { status: 401 } })
+
+      const store = useAuthStore()
+      store.setServerInfo('https', 'api.example.com')
+      store.setToken('expired-token')
+
+      const result = await store.checkToken()
+
+      expect(result).toEqual({ error: 'token_invalid' })
+      expect(store.token).toBe('')
+      expect(store.isTokenChecked).toBe(false)
       expect(window.electronAPI.token.write).toHaveBeenCalledWith({ token: '' })
     })
   })

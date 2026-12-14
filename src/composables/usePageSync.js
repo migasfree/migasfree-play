@@ -11,6 +11,7 @@ export function usePageSync(syncFn) {
   const { isUpdating } = storeToRefs(uiStore)
 
   const sync = async () => {
+    if (isUpdating.value) return
     uiStore.updating()
     try {
       await syncFn()
