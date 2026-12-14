@@ -64,7 +64,6 @@
           color="grey-7"
           class="action-btn"
           :label="$gettext('Cancel')"
-          @click="emit('closed')"
         />
         <q-btn
           unelevated
@@ -81,7 +80,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed } from 'vue'
 import { storeToRefs } from 'pinia'
 
 import BannerInfo from 'components/BannerInfo.vue'
@@ -92,21 +91,16 @@ import { useComputerStore } from 'src/stores/computer'
 import { useServerStore } from 'src/stores/server'
 import { appIcon, modelIcon } from 'src/composables/element'
 
-const props = defineProps({
-  value: {
-    type: Boolean,
-    required: true,
-  },
+const showing = defineModel({
+  type: Boolean,
+  default: false,
 })
-
-const emit = defineEmits(['closed'])
 
 const computerStore = useComputerStore()
 const serverStore = useServerStore()
 
 const username = ref('')
 const password = ref('')
-const showing = ref(props.value)
 
 const { project } = storeToRefs(computerStore)
 const { host, serverVersion } = storeToRefs(serverStore)
@@ -130,15 +124,7 @@ const register = async () => {
   username.value = ''
   password.value = ''
   showing.value = false
-  emit('closed')
 }
-
-watch(
-  () => props.value,
-  (newVal) => {
-    showing.value = newVal
-  },
-)
 </script>
 
 <style scoped>

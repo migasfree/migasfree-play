@@ -34,7 +34,6 @@
           color="grey-7"
           class="action-btn"
           :label="$gettext('Cancel')"
-          @click="emit('closed')"
         />
         <q-btn
           unelevated
@@ -51,27 +50,22 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed } from 'vue'
 
 import CredentialsForm from 'components/CredentialsForm.vue'
 
 import { useAuthStore } from 'src/stores/auth'
 import { appIcon } from 'src/composables/element'
 
-const props = defineProps({
-  value: {
-    type: Boolean,
-    required: true,
-  },
+const showing = defineModel({
+  type: Boolean,
+  default: false,
 })
-
-const emit = defineEmits(['closed'])
 
 const authStore = useAuthStore()
 
 const username = ref('')
 const password = ref('')
-const showing = ref(props.value)
 
 const isValid = computed(() => {
   const user = username.value?.trim() ?? ''
@@ -91,15 +85,7 @@ const login = async () => {
   username.value = ''
   password.value = ''
   showing.value = false
-  emit('closed')
 }
-
-watch(
-  () => props.value,
-  (newVal) => {
-    showing.value = newVal
-  },
-)
 </script>
 
 <style scoped>

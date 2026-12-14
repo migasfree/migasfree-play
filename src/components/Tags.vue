@@ -111,7 +111,7 @@
     </div>
   </div>
 
-  <Login :value="showLogin" @closed="showLogin = false" />
+  <Login v-model="showLogin" />
 </template>
 
 <script setup>

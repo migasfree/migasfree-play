@@ -218,8 +218,7 @@ const loadedData = ref([])
 const loadingData = ref([])
 const retryCountdown = ref(retryIntervalSeconds)
 
-let retryIntervalId = null
-let countdownIntervalId = null
+let retryTimerId = null
 
 const { appIsStopped, status } = storeToRefs(programStore)
 const { isLoading } = storeToRefs(uiStore)
@@ -258,13 +257,9 @@ if (initialDarkMode === 'system') {
 useMeta({ title: appName })
 
 const clearRetryTimers = () => {
-  if (retryIntervalId) {
-    clearInterval(retryIntervalId)
-    retryIntervalId = null
-  }
-  if (countdownIntervalId) {
-    clearInterval(countdownIntervalId)
-    countdownIntervalId = null
+  if (retryTimerId) {
+    clearInterval(retryTimerId)
+    retryTimerId = null
   }
 }
 
@@ -272,16 +267,13 @@ const startRetryTimers = () => {
   clearRetryTimers()
   retryCountdown.value = retryIntervalSeconds
 
-  countdownIntervalId = setInterval(() => {
-    if (retryCountdown.value > 0) {
+  retryTimerId = setInterval(() => {
+    if (retryCountdown.value <= 1) {
+      retry()
+    } else {
       retryCountdown.value--
     }
   }, 1000)
-
-  retryIntervalId = setInterval(() => {
-    retryCountdown.value = retryIntervalSeconds
-    retry()
-  }, retryIntervalSeconds * 1000)
 }
 
 const retry = async () => {

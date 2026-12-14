@@ -116,7 +116,7 @@
       </q-page-container>
     </q-layout>
 
-    <Register :value="showRegister" @closed="showRegister = false" />
+    <Register v-model="showRegister" />
   </div>
 </template>
 

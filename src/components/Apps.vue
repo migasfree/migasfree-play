@@ -29,7 +29,7 @@
 
   <BannerInfo v-else :message="$gettext('There are no items to show.')" />
 
-  <Login :value="showLogin" @closed="showLogin = false" />
+  <Login v-model="showLogin" />
 </template>
 
 <script setup>

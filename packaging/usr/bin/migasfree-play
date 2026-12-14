@@ -74,7 +74,7 @@ if [ -n "$_TARGET_USER" ]
 then
     ORIGINAL_UID=$(id -u "$_TARGET_USER" 2>/dev/null)
 
-    XDG_SESSION_TYPE=$(loginctl show-user "$_TARGET_USER" -p Type --value 2>/dev/null)
+    XDG_SESSION_TYPE=$(get_user_env_var "$_TARGET_USER" XDG_SESSION_TYPE)
     if [ -z "$XDG_SESSION_TYPE" ]
     then
       WAYLAND_COMPOSERS=(
