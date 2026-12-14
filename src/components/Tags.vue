@@ -111,7 +111,7 @@
     </div>
   </div>
 
-  <Login :value="showLogin" @closed="showLogin = !showLogin" />
+  <Login :value="showLogin" @closed="showLogin = false" />
 </template>
 
 <script setup>

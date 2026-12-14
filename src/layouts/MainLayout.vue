@@ -116,12 +116,12 @@
       </q-page-container>
     </q-layout>
 
-    <Register :value="showRegister" @closed="showRegister = !showRegister" />
+    <Register :value="showRegister" @closed="showRegister = false" />
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useGettext } from 'vue3-gettext'
@@ -218,7 +218,12 @@ const synchronize = () => {
   }
 }
 
-if (!showApps.value) router.push({ name: 'details' })
+if (!showApps.value && (route.path === '/' || route.name === 'apps')) {
+  router.push({ name: 'details' })
+}
+
+let syncIntervalId = null
+let removeTriggerSyncListener = null
 
 onMounted(async () => {
   const syncAfterStart = await window.electronAPI.getSyncAfterStart()
@@ -227,14 +232,25 @@ onMounted(async () => {
     synchronize()
   }
 
-  setInterval(synchronize, 24 * 60 * 60 * 1000)
+  syncIntervalId = setInterval(synchronize, 24 * 60 * 60 * 1000)
 
   if (window.electronAPI.onTriggerSync) {
-    window.electronAPI.onTriggerSync(() => {
+    removeTriggerSyncListener = window.electronAPI.onTriggerSync(() => {
       if (!isRunningCommand.value) {
         synchronize()
       }
     })
+  }
+})
+
+onUnmounted(() => {
+  if (syncIntervalId) {
+    clearInterval(syncIntervalId)
+    syncIntervalId = null
+  }
+  if (typeof removeTriggerSyncListener === 'function') {
+    removeTriggerSyncListener()
+    removeTriggerSyncListener = null
   }
 })
 </script>

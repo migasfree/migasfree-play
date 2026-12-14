@@ -37,12 +37,11 @@
           @click="emit('closed')"
         />
         <q-btn
-          v-close-popup
           unelevated
           :icon="appIcon('login')"
           color="primary"
           class="action-btn"
-          :disabled="!isValid"
+          :disable="!isValid"
           :label="$gettext('Login')"
           @click="login"
         />
@@ -74,18 +73,25 @@ const username = ref('')
 const password = ref('')
 const showing = ref(props.value)
 
-const isValid = computed(() => username.value !== '' && password.value !== '')
+const isValid = computed(() => {
+  const user = username.value?.trim() ?? ''
+  const pass = password.value?.trim() ?? ''
+  return user.length > 0 && pass.length > 0
+})
 
-const login = () => {
-  if (username.value && password.value) {
-    authStore.checkUser({
-      username: username.value,
-      password: password.value,
-    })
-    username.value = ''
-    password.value = ''
-    emit('closed')
-  }
+const login = async () => {
+  const user = username.value?.trim() ?? ''
+  const pass = password.value?.trim() ?? ''
+  if (!user || !pass) return
+
+  await authStore.checkUser({
+    username: user,
+    password: pass,
+  })
+  username.value = ''
+  password.value = ''
+  showing.value = false
+  emit('closed')
 }
 
 watch(

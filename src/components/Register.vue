@@ -1,8 +1,14 @@
 <template>
-  <q-dialog v-model="showing" persistent backdrop-filter="blur(12px)">
+  <q-dialog
+    v-model="showing"
+    persistent
+    backdrop-filter="blur(12px)"
+    aria-labelledby="register-title"
+  >
     <q-card class="glass-card register-card">
       <q-card-section class="q-pb-none">
         <h2
+          id="register-title"
           class="text-h6 text-primary letter-spacing-1 uppercase line-height-1 q-ma-none"
         >
           <q-icon :name="appIcon('register')" size="24px" class="q-mr-sm" />
@@ -61,12 +67,11 @@
           @click="emit('closed')"
         />
         <q-btn
-          v-close-popup
           unelevated
           :icon="appIcon('register')"
           color="positive"
           class="action-btn"
-          :disabled="!isValid"
+          :disable="!isValid"
           :label="$gettext('Register')"
           @click="register"
         />
@@ -104,9 +109,7 @@ const password = ref('')
 const showing = ref(props.value)
 
 const { project } = storeToRefs(computerStore)
-
-const host = serverStore.host
-const serverVersion = serverStore.serverVersion
+const { host, serverVersion } = storeToRefs(serverStore)
 
 const isValid = computed(() => {
   const user = username.value?.trim() ?? ''
@@ -116,14 +119,17 @@ const isValid = computed(() => {
 })
 
 const register = async () => {
-  if (!username.value || !password.value) return
+  const user = username.value?.trim() ?? ''
+  const pass = password.value?.trim() ?? ''
+  if (!user || !pass) return
 
   await computerStore.registerComputer({
-    user: username.value,
-    password: password.value,
+    user,
+    password: pass,
   })
   username.value = ''
   password.value = ''
+  showing.value = false
   emit('closed')
 }
 
