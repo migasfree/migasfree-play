@@ -3,13 +3,14 @@ import { defineStore } from 'pinia'
 
 import { gettext } from 'boot/gettext'
 
+import { useAppsStore } from './apps.js'
 import { useComputerStore } from './computer.js'
 import { useEnvConfigStore } from './envConfig.js'
-
 import { usePackagesStore } from './packages.js'
 import { useUiStore } from './ui.js'
 
 export const useExecutionsStore = defineStore('executions', () => {
+  const appsStore = useAppsStore()
   const computerStore = useComputerStore()
   const envConfigStore = useEnvConfigStore()
   const packagesStore = usePackagesStore()
@@ -398,7 +399,7 @@ export const useExecutionsStore = defineStore('executions', () => {
             if (error.value !== '') {
               uiStore.notifyError(stripAnsi(error.value))
             }
-            await packagesStore.setInstalledPackages()
+            await packagesStore.setInstalledPackages(appsStore.getAppsPackages)
           }
 
           await setExecutions()

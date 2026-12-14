@@ -9,6 +9,11 @@ const { getScrollTarget, setVerticalScrollPosition } = scroll
 export const useUiStore = defineStore('ui', () => {
   const isLoading = ref(false)
   const isUpdating = ref(false)
+  let loadingNetworkErrorHandler = null
+
+  const setLoadingNetworkErrorHandler = (handler) => {
+    loadingNetworkErrorHandler = handler
+  }
 
   const scrollToElement = (element) => {
     let el = element
@@ -74,18 +79,14 @@ export const useUiStore = defineStore('ui', () => {
   const notifyError = (error) => {
     const message = getMessageFromError(error)
 
-    if (message === gettext.$gettext('There is no connection to the server')) {
+    if (
+      isLoading.value &&
+      message === gettext.$gettext('There is no connection to the server')
+    ) {
       // Only trigger stop/retry mechanism if app is still in loading phase
       // This prevents the retry loop from starting after a successful load
       // when a network error occurs during normal operation (e.g., after sync)
-      if (isLoading.value) {
-        // Lazy import to avoid circular dependency
-        import('./program.js').then(({ useProgramStore }) => {
-          const programStore = useProgramStore()
-          programStore.setStatus(message)
-          programStore.setStopApp()
-        })
-      }
+      loadingNetworkErrorHandler?.(message)
     }
 
     Notify.create({
@@ -134,6 +135,7 @@ export const useUiStore = defineStore('ui', () => {
   return {
     isLoading,
     isUpdating,
+    setLoadingNetworkErrorHandler,
     scrollToElement,
     notifyError,
     notifySuccess,

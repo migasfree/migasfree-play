@@ -20,14 +20,6 @@ vi.mock('boot/gettext', () => ({
   },
 }))
 
-// Mock program store
-vi.mock('src/stores/program', () => ({
-  useProgramStore: () => ({
-    setStatus: vi.fn(),
-    setStopApp: vi.fn(),
-  }),
-}))
-
 describe('UI Store', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -122,6 +114,21 @@ describe('UI Store', () => {
         icon: 'mdi-alert-circle-outline',
         message: 'There is no connection to the server',
       })
+    })
+
+    it('invokes loadingNetworkErrorHandler only during loading phase', () => {
+      const store = useUiStore()
+      const handler = vi.fn()
+      store.setLoadingNetworkErrorHandler(handler)
+
+      store.notifyError({ code: 'ERR_NETWORK' })
+      expect(handler).not.toHaveBeenCalled()
+
+      store.loading()
+      store.notifyError({ code: 'ERR_NETWORK' })
+      expect(handler).toHaveBeenCalledWith(
+        'There is no connection to the server',
+      )
     })
 
     it('notifyError() handles Axios errors without response as network errors', async () => {

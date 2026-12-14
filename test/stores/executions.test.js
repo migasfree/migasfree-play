@@ -24,6 +24,12 @@ vi.mock('boot/gettext', () => ({
   },
 }))
 
+vi.mock('src/stores/apps', () => ({
+  useAppsStore: () => ({
+    getAppsPackages: ['firefox'],
+  }),
+}))
+
 vi.mock('src/stores/computer', () => {
   const store = {
     cid: 0,

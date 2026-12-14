@@ -35,15 +35,11 @@ export const usePackagesStore = defineStore('packages', () => {
   const setInstalledPackages = async (appsPackagesList = []) => {
     if (!computerStore.isRegistered) return
 
-    let list = appsPackagesList
-    if (!list || list.length === 0) {
-      const { useAppsStore } = await import('./apps.js')
-      const appsStore = useAppsStore()
-      list = appsStore.getAppsPackages || []
-    }
-
     installed.value = await runPackageFetch(() =>
-      window.electronAPI.packages.getInstalled(list, clientVersion.value),
+      window.electronAPI.packages.getInstalled(
+        appsPackagesList || [],
+        clientVersion.value,
+      ),
     )
   }
 

@@ -39,6 +39,7 @@ vi.mock('src/stores/ui', () => ({
     loading: vi.fn(),
     loadingFinished: vi.fn(),
     notifyError: vi.fn(),
+    setLoadingNetworkErrorHandler: vi.fn(),
   }),
 }))
 

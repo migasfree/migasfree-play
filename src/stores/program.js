@@ -3,6 +3,17 @@ import { defineStore } from 'pinia'
 
 import { gettext } from 'boot/gettext'
 
+import { useAppsStore } from './apps.js'
+import { useAuthStore } from './auth.js'
+import { useComputerStore } from './computer.js'
+import { useDevicesStore } from './devices.js'
+import { useEnvConfigStore } from './envConfig.js'
+import { useExecutionsStore } from './executions.js'
+import { useFiltersStore } from './filters.js'
+import { usePackagesStore } from './packages.js'
+import { usePreferencesStore } from './preferences.js'
+import { useServerStore } from './server.js'
+import { useTagsStore } from './tags.js'
 import { useUiStore } from './ui.js'
 
 export const useProgramStore = defineStore('program', () => {
@@ -17,18 +28,6 @@ export const useProgramStore = defineStore('program', () => {
 
   const init = async () => {
     isInitialized.value = false
-    // Lazy imports to avoid circular dependencies at module level
-    const { useAppsStore } = await import('./apps.js')
-    const { useAuthStore } = await import('./auth.js')
-    const { useComputerStore } = await import('./computer.js')
-    const { useDevicesStore } = await import('./devices.js')
-    const { useEnvConfigStore } = await import('./envConfig.js')
-    const { useExecutionsStore } = await import('./executions.js')
-    const { useFiltersStore } = await import('./filters.js')
-    const { usePackagesStore } = await import('./packages.js')
-    const { usePreferencesStore } = await import('./preferences.js')
-    const { useServerStore } = await import('./server.js')
-    const { useTagsStore } = await import('./tags.js')
 
     const appsStore = useAppsStore()
     const authStore = useAuthStore()
@@ -43,6 +42,10 @@ export const useProgramStore = defineStore('program', () => {
     const tagsStore = useTagsStore()
 
     stopApp.value = false
+    uiStore.setLoadingNetworkErrorHandler((message) => {
+      setStatus(message)
+      setStopApp()
+    })
     uiStore.loading()
 
     // 1. Core initialization (Sequential)
