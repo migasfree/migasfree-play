@@ -25,7 +25,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { computed, watch } from 'vue'
 
 import { resultsPerPage } from 'config/app.conf'
 
@@ -40,7 +40,11 @@ const props = defineProps({
   },
 })
 
-const currentPage = ref(1)
+const currentPage = defineModel({
+  type: Number,
+  default: 1,
+})
+
 const pagesCount = computed(() => Math.ceil(props.total / resultsPerPage))
 
 const customPageChange = (val) => {
@@ -49,8 +53,8 @@ const customPageChange = (val) => {
 
 watch(
   () => props.total,
-  (value) => {
-    if (value <= resultsPerPage) currentPage.value = 1
+  () => {
+    currentPage.value = 1
   },
 )
 </script>

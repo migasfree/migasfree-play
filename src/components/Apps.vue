@@ -20,6 +20,7 @@
     </Transition>
 
     <Pagination
+      v-model="currentPage"
       class="justify-center"
       :total="filteredApps.length"
       :page-changed="pageChanged"

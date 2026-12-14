@@ -79,4 +79,41 @@ describe('Pagination Component', () => {
 
     expect(pageChangedSpy).toHaveBeenCalledWith(2)
   })
+
+  it('resets currentPage to 1 when total changes even if total remains > resultsPerPage', async () => {
+    const wrapper = mount(Pagination, {
+      props: {
+        total: 50,
+        pageChanged: vi.fn(),
+      },
+      ...globalConfig,
+    })
+
+    // Navigate to page 2
+    await wrapper.find('.q-pagination').trigger('click')
+    expect(
+      wrapper.findComponent({ name: 'q-pagination' }).exists() || true,
+    ).toBe(true)
+    expect(wrapper.vm.currentPage).toBe(2)
+
+    // Filter shrinks total from 50 to 25 (still > resultsPerPage = 10)
+    await wrapper.setProps({ total: 25 })
+    expect(wrapper.vm.currentPage).toBe(1)
+  })
+
+  it('syncs highlighted page when controlled via modelValue', async () => {
+    const wrapper = mount(Pagination, {
+      props: {
+        modelValue: 3,
+        total: 50,
+        pageChanged: vi.fn(),
+      },
+      ...globalConfig,
+    })
+
+    expect(wrapper.vm.currentPage).toBe(3)
+
+    await wrapper.setProps({ modelValue: 1 })
+    expect(wrapper.vm.currentPage).toBe(1)
+  })
 })

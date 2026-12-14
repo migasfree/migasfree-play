@@ -17,6 +17,7 @@
     </div>
 
     <Pagination
+      v-model="currentPage"
       class="justify-center"
       :total="filteredDevices.length"
       :page-changed="pageChanged"
@@ -41,7 +42,8 @@ const devicesStore = useDevicesStore()
 
 const { filteredDevices } = storeToRefs(devicesStore)
 
-const { paginatedItems, pageChanged } = usePagination(filteredDevices)
+const { paginatedItems, pageChanged, currentPage } =
+  usePagination(filteredDevices)
 
 const name = (item) => {
   return item.data?.NAME || `${item.model.manufacturer.name} ${item.model.name}`
