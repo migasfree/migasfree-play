@@ -41,9 +41,6 @@
     "vue3-gettext": "4.0.1"
   },
   "devDependencies": {
-    "@babel/core": "7.29.0",
-    "@babel/eslint-parser": "7.28.6",
-    "@electron/packager": "20.0.1",
     "@pinia/testing": "1.0.3",
     "@quasar/app-vite": "2.0.5",
     "@quasar/quasar-app-extension-qmarkdown": "2.0.5",
@@ -53,7 +50,6 @@
     "@vue/eslint-config-prettier": "10.2.0",
     "@vue/test-utils": "2.4.11",
     "autoprefixer": "10.5.2",
-    "devtron": "1.4.0",
     "electron": "43.0.0",
     "electron-builder": "26.15.3",
     "electron-debug": "4.1.0",

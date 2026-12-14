@@ -94,7 +94,7 @@ export default function registerTokenHandlers() {
             keyPath = possibleKey
           }
         }
-      } catch (error) {
+      } catch {
         if (debug)
           console.log(
             '[ipc] CLI conf failed (likely v4), falling back to Python execution',

@@ -10,7 +10,6 @@ export default [
     ignores: [
       'src-bex/www/*',
       'src-pwa/*',
-      'src-electron/*',
       'src/i18n/package-metadata.js',
       'babel.config.js',
       '.gitignore',

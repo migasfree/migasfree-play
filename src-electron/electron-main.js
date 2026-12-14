@@ -34,7 +34,6 @@ import registerTokenHandlers from './handlers/token.js'
 import registerExecutionsHandlers from './handlers/executions.js'
 import registerTagsHandlers from './handlers/tags.js'
 import {
-  getClientVersion,
   getMigasfreeBinary,
   quoteCmdArg,
   killProcessTree,
