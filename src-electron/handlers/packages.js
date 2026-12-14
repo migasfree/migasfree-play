@@ -19,7 +19,8 @@ export default function registerPackagesHandlers() {
    * @param {string} params.version - Client/Server version for compatibility.
    * @returns {Promise<Array>} List of available packages.
    */
-  ipcMain.handle('packages:get-available', async (_, { version }) => {
+  ipcMain.handle('packages:get-available', async (_, payload) => {
+    const { version } = payload && typeof payload === 'object' ? payload : {}
     validateVersion(version)
     if (debug) console.log('[ipc] Getting available packages...')
 
@@ -51,7 +52,9 @@ export default function registerPackagesHandlers() {
    * @param {string} params.version - Client/Server version for compatibility.
    * @returns {Promise<Array>} List of installed packages with details.
    */
-  ipcMain.handle('packages:get-installed', async (_, { packages, version }) => {
+  ipcMain.handle('packages:get-installed', async (_, payload) => {
+    const { packages, version } =
+      payload && typeof payload === 'object' ? payload : {}
     validatePackages(packages)
     validateVersion(version)
     if (debug) console.log('[ipc] Getting installed packages...')
@@ -90,7 +93,8 @@ export default function registerPackagesHandlers() {
    * @param {string} params.version - Client/Server version for compatibility.
    * @returns {Promise<Array>} List of local inventory packages.
    */
-  ipcMain.handle('packages:get-inventory', async (_, { version }) => {
+  ipcMain.handle('packages:get-inventory', async (_, payload) => {
+    const { version } = payload && typeof payload === 'object' ? payload : {}
     validateVersion(version)
     if (debug) console.log('[ipc] Getting packages inventory...')
 

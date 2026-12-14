@@ -33,7 +33,9 @@ vi.mock('../../src-electron/python-utils.js', () => ({
   getConfInfo: vi.fn(),
 }))
 
-import registerTokenHandlers from '../../src-electron/handlers/token.js'
+import registerTokenHandlers, {
+  sanitizeHostForPath,
+} from '../../src-electron/handlers/token.js'
 import { redactHeaders } from 'src/boot/axios'
 
 describe('Secret & Token Storage Hardening (Major #2)', () => {
@@ -84,5 +86,13 @@ describe('Secret & Token Storage Hardening (Major #2)', () => {
       'X-Api-Key': '[REDACTED]',
       'Accept-Language': 'es-ES,es;q=0.9',
     })
+  })
+
+  it('sanitizes IPv6 and special characters in hostnames for Windows-safe paths', () => {
+    expect(sanitizeHostForPath('[::1]')).toBe('___1_')
+    expect(sanitizeHostForPath('migasfree.example.com')).toBe(
+      'migasfree.example.com',
+    )
+    expect(sanitizeHostForPath('host:8443')).toBe('host_8443')
   })
 })

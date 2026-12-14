@@ -135,7 +135,8 @@ print(json.dumps(ret))`
     }
   })
 
-  ipcMain.handle('preferences:get-protocol', async (_, { version } = {}) => {
+  ipcMain.handle('preferences:get-protocol', async (_, payload) => {
+    const { version } = payload && typeof payload === 'object' ? payload : {}
     validateVersion(version)
     if (debug) console.log('[ipc] Getting API protocol...')
 

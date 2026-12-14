@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import { pythonExecute, cliExecute, debug } from '../python-utils.js'
+import { validateVersion } from '../ipc-validation.js'
 
 const buildCodeV4 = () => {
   return `
@@ -15,7 +16,9 @@ print(json.dumps({
 }
 
 export default function registerTagsHandlers() {
-  ipcMain.handle('tags:get', async (_, { version }) => {
+  ipcMain.handle('tags:get', async (_, payload) => {
+    const { version } = payload && typeof payload === 'object' ? payload : {}
+    validateVersion(version)
     if (debug) console.log(`[ipc] Getting tags (${version})...`)
 
     try {

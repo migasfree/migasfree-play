@@ -7,7 +7,11 @@ import { validateTokenRequest } from '../ipc-validation.js'
 
 const DEFAULT_TOKEN_USER = 'migasfree-play'
 const DEFAULT_TOKEN_PASSWORD = 'migasfree-play'
+const TOKEN_HTTP_TIMEOUT_MS = 15000
 const tokenFile = path.join(os.homedir(), '.migasfree-play', 'token')
+
+export const sanitizeHostForPath = (hostname) =>
+  String(hostname || 'unknown').replace(/[^a-zA-Z0-9._-]/g, '_')
 
 export default function registerTokenHandlers() {
   ipcMain.handle('token:read', async () => {
@@ -129,7 +133,7 @@ except ImportError:
       // 2. If no System CA, check Local User Cache & Server Discovery
       if (!caPath) {
         try {
-          const hostname = new URL(url).hostname
+          const hostname = sanitizeHostForPath(new URL(url).hostname)
           const localMtlsDir = path.join(
             os.homedir(),
             '.migasfree-play',
@@ -162,6 +166,7 @@ except ImportError:
               })
               const caResponse = await axios.get(caUrl, {
                 httpsAgent: bootstrapAgent,
+                timeout: TOKEN_HTTP_TIMEOUT_MS,
               })
 
               if (caResponse.status === 200 && caResponse.data) {
@@ -240,7 +245,7 @@ except ImportError:
         password: reqPassword,
       }
 
-      const config = {}
+      const config = { timeout: TOKEN_HTTP_TIMEOUT_MS }
       if (httpsAgent) {
         config.httpsAgent = httpsAgent
       }

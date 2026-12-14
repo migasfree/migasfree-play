@@ -26,7 +26,8 @@ export default function registerDevicesHandlers() {
     }
   })
 
-  ipcMain.handle('devices:get-logical', async (_, { deviceId }) => {
+  ipcMain.handle('devices:get-logical', async (_, payload) => {
+    const { deviceId } = payload && typeof payload === 'object' ? payload : {}
     validateDeviceId(deviceId)
     if (debug) console.log(`[ipc] Getting logical devices...`)
     try {
@@ -67,7 +68,11 @@ export default function registerDevicesHandlers() {
     }
   })
 
-  ipcMain.handle('devices:assign', async (_, { logicalId, assigned }) => {
+  ipcMain.handle('devices:assign', async (_, payload) => {
+    if (!payload || typeof payload !== 'object') {
+      throw new Error('Invalid device assignment payload')
+    }
+    const { logicalId, assigned } = payload
     validateDeviceAssignment(logicalId, assigned)
     if (debug)
       console.log(
@@ -91,7 +96,11 @@ export default function registerDevicesHandlers() {
     }
   })
 
-  ipcMain.handle('devices:set-default', async (_, { logicalId }) => {
+  ipcMain.handle('devices:set-default', async (_, payload) => {
+    if (!payload || typeof payload !== 'object') {
+      throw new Error('Invalid default device payload')
+    }
+    const { logicalId } = payload
     validateDeviceAssignment(logicalId)
     if (debug)
       console.log(

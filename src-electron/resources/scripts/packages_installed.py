@@ -30,6 +30,11 @@ if not packages:
         except ValueError:
             pass
 
-installed = [pkg for pkg in packages if mfc.pms.is_installed(pkg) and pkg not in installed]
+seen = set()
+for pkg in packages:
+    if pkg not in seen:
+        seen.add(pkg)
+        if mfc.pms.is_installed(pkg):
+            installed.append(pkg)
 
 print(json.dumps(installed))
