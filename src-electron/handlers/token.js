@@ -5,6 +5,8 @@ import { ipcMain } from 'electron'
 import { pythonExecute, debug, getConfInfo } from '../python-utils.js'
 import { validateTokenRequest } from '../ipc-validation.js'
 
+const DEFAULT_TOKEN_USER = 'migasfree-play'
+const DEFAULT_TOKEN_PASSWORD = 'migasfree-play'
 const tokenFile = path.join(os.homedir(), '.migasfree-play', 'token')
 
 export default function registerTokenHandlers() {
@@ -22,16 +24,28 @@ export default function registerTokenHandlers() {
     }
   })
 
-  ipcMain.handle('token:write', async (_, { token }) => {
+  ipcMain.handle('token:write', async (_, payload) => {
     if (debug) console.log('[ipc] Writing token file...')
 
-    if (typeof token !== 'string') {
+    if (
+      !payload ||
+      typeof payload !== 'object' ||
+      typeof payload.token !== 'string'
+    ) {
       throw new Error('Invalid token')
     }
 
     try {
-      await fs.promises.mkdir(path.dirname(tokenFile), { recursive: true })
-      await fs.promises.writeFile(tokenFile, token)
+      await fs.promises.mkdir(path.dirname(tokenFile), {
+        recursive: true,
+        mode: 0o700,
+      })
+      await fs.promises.writeFile(tokenFile, payload.token, { mode: 0o600 })
+      try {
+        await fs.promises.chmod(tokenFile, 0o600)
+      } catch {
+        // Ignore chmod errors on platforms without POSIX permissions
+      }
       return true
     } catch (error) {
       if (debug) console.error(error)
@@ -39,7 +53,11 @@ export default function registerTokenHandlers() {
     }
   })
 
-  ipcMain.handle('token:request', async (_, { url, username, password }) => {
+  ipcMain.handle('token:request', async (_, payload) => {
+    if (!payload || typeof payload !== 'object') {
+      throw new Error('Invalid token request payload')
+    }
+    const { url, username, password } = payload
     validateTokenRequest(url, username, password)
     if (debug) console.log(`[ipc] Requesting token from ${url}`)
 
@@ -191,12 +209,31 @@ except ImportError:
         }
       }
 
+      const envUser = process.env.MFP_USER || DEFAULT_TOKEN_USER
+      const envPassword = process.env.MFP_PASSWORD || DEFAULT_TOKEN_PASSWORD
+      const effectiveUser = username || envUser
+      const effectivePassword = password || envPassword
+
+      if (
+        !isV5 &&
+        (effectiveUser === DEFAULT_TOKEN_USER ||
+          effectivePassword === DEFAULT_TOKEN_PASSWORD)
+      ) {
+        console.warn(
+          '[Security] Application is using default credentials. Set MFP_USER and MFP_PASSWORD environment variables.',
+        )
+      }
+
       // If client is v5 and using mTLS, user credentials are innocuous.
       // We pass fallback/dummy values to avoid DRF 400 Bad Request.
       const reqUsername =
-        isV5 && certPath && keyPath ? username || 'migasfree-play' : username
+        isV5 && certPath && keyPath
+          ? effectiveUser || DEFAULT_TOKEN_USER
+          : effectiveUser
       const reqPassword =
-        isV5 && certPath && keyPath ? password || 'migasfree-play' : password
+        isV5 && certPath && keyPath
+          ? effectivePassword || DEFAULT_TOKEN_PASSWORD
+          : effectivePassword
 
       const data = {
         username: reqUsername,

@@ -12,8 +12,6 @@ global.window.electronAPI = {
   getPlatform: vi.fn().mockResolvedValue('linux'),
   getEnvConfig: vi.fn().mockResolvedValue({
     executionsLimit: 5,
-    user: 'migasfree-play',
-    password: 'migasfree-play',
   }),
   setCanExit: vi.fn(),
   log: vi.fn(),

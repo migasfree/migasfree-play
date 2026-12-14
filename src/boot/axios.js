@@ -57,6 +57,17 @@ if (window.electronAPI) {
   }
 }
 
+const SENSITIVE_HEADER_RE = /^(authorization|cookie|set-cookie|x-api-key)$/i
+
+export const redactHeaders = (headers) => {
+  if (!headers || typeof headers !== 'object') return headers
+  const sanitized = {}
+  for (const [key, value] of Object.entries(headers)) {
+    sanitized[key] = SENSITIVE_HEADER_RE.test(key) ? '[REDACTED]' : value
+  }
+  return sanitized
+}
+
 export default boot(({ app, store }) => {
   api.interceptors.request.use(
     (config) => {
@@ -69,16 +80,17 @@ export default boot(({ app, store }) => {
 
       const preferencesStore = usePreferencesStore(store)
       const { language } = storeToRefs(preferencesStore)
+      const lang = language.value || 'en_US'
 
-      config.headers['Accept-Language'] = `${language.value.replace(
+      config.headers['Accept-Language'] = `${lang.replace(
         '_',
         '-',
-      )},${language.value.split('_')[0]};q=0.9`
+      )},${lang.split('_')[0]};q=0.9`
 
       // config.timeout = 10000
       config.cancelToken = cancelSource.token
 
-      const message = `[ REQUEST ] ${config.url} ${JSON.stringify(config.params)} ${JSON.stringify(config.headers)}`
+      const message = `[ REQUEST ] ${config.url} ${JSON.stringify(config.params)} ${JSON.stringify(redactHeaders(config.headers))}`
       console.debug(message)
 
       return config

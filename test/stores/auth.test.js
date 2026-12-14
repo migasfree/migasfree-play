@@ -79,8 +79,6 @@ describe('Auth Store', () => {
 
       expect(window.electronAPI.token.request).toHaveBeenCalledWith(
         'https://api.example.com/token-auth/',
-        'testuser',
-        'testpass',
       )
     })
   })

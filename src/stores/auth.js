@@ -36,11 +36,8 @@ export const useAuthStore = defineStore('auth', () => {
 
   const requestToken = async () => {
     try {
-      const config = await window.electronAPI.getEnvConfig()
       const data = await window.electronAPI.token.request(
         `${_protocol}://${_host}${tokenAuth.url}`,
-        config.user,
-        config.password,
       )
       return data?.token || null
     } catch (error) {

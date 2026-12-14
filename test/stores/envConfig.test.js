@@ -10,16 +10,14 @@ describe('EnvConfig Store', () => {
     // Reset the mock implementation for each test
     window.electronAPI.getEnvConfig.mockResolvedValue({
       executionsLimit: 10,
-      user: 'test-user',
-      password: 'test-password',
     })
   })
 
   it('should have default values initially', () => {
     const store = useEnvConfigStore()
     expect(store.executionsLimit).toBe(5)
-    expect(store.user).toBe('migasfree-play')
-    expect(store.password).toBe('migasfree-play')
+    expect(store.user).toBeUndefined()
+    expect(store.password).toBeUndefined()
     expect(store.isLoaded).toBe(false)
   })
 
@@ -30,8 +28,6 @@ describe('EnvConfig Store', () => {
 
     expect(window.electronAPI.getEnvConfig).toHaveBeenCalledTimes(1)
     expect(store.executionsLimit).toBe(10)
-    expect(store.user).toBe('test-user')
-    expect(store.password).toBe('test-password')
     expect(store.isLoaded).toBe(true)
   })
 

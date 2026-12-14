@@ -17,6 +17,8 @@ import {
   unlinkSync,
   appendFileSync,
   chmodSync,
+  lstatSync,
+  mkdirSync,
   statSync,
   existsSync,
   writeFileSync,
@@ -196,12 +198,16 @@ app.canExit = true
 app.syncAfterStart = process.argv.includes('sync')
 app.debug = process.argv.includes('debug')
 
-const logFile = path.join(os.tmpdir(), 'migasfree-play.log')
+const logFile = path.join(os.homedir(), '.migasfree-play', 'migasfree-play.log')
 const logStream = (message, type = 'INFO') => {
   if (!app.debug) return
   const timestamp = new Date().toISOString()
   const logMessage = `[${timestamp}] [${type}] ${message}\n`
   try {
+    mkdirSync(path.dirname(logFile), { recursive: true, mode: 0o700 })
+    if (existsSync(logFile) && lstatSync(logFile).isSymbolicLink()) {
+      return
+    }
     appendFileSync(logFile, logMessage, { mode: 0o600 })
     chmodSync(logFile, 0o600)
   } catch {
@@ -266,33 +272,10 @@ ipcMain.on('app:log', (_, payload) => {
 ipcMain.handle('app:get-sync-after-start', () => app.syncAfterStart)
 ipcMain.handle('app:get-platform', () => platform)
 ipcMain.handle('app:get-env-config', async () => {
-  const user = process.env.MFP_USER || envDefaults.user
-  const password = process.env.MFP_PASSWORD || envDefaults.password
-
-  let isV5 = false
-  try {
-    const version = await getClientVersion()
-    if (version && !version.startsWith('4.')) {
-      isV5 = true
-    }
-  } catch (err) {
-    // Ignore error, assume v4
-  }
-
-  if (
-    !isV5 &&
-    (user === envDefaults.user || password === envDefaults.password)
-  ) {
-    console.warn(
-      '[Security] Application is using default credentials. Set MFP_USER and MFP_PASSWORD environment variables.',
-    )
-  }
-
   return {
     executionsLimit:
-      parseInt(process.env.MFP_EXECUTIONS_LIMIT) || envDefaults.executionsLimit,
-    user,
-    password,
+      parseInt(process.env.MFP_EXECUTIONS_LIMIT, 10) ||
+      envDefaults.executionsLimit,
   }
 })
 ipcMain.on('app:set-can-exit', (_, value) => {
