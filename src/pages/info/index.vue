@@ -3,7 +3,6 @@
     <PageLayout
       :title="$gettext('Info')"
       :icon="appIcon('info')"
-      class="print-hide"
       :show-count="false"
       :loading="isUpdating"
       @sync="sync"
