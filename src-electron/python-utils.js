@@ -110,6 +110,43 @@ const quoteCmdArg = (arg) => {
   return `"${escaped}"`
 }
 
+const killProcessTree = (
+  subprocess,
+  signal = 'SIGTERM',
+  {
+    platform = process.platform,
+    killFn = process.kill,
+    execFileFn = execFile,
+  } = {},
+) => {
+  if (!subprocess) return
+
+  const pid = subprocess.pid
+  if (typeof pid === 'number' && pid > 0) {
+    if (platform === 'win32') {
+      try {
+        execFileFn('taskkill', ['/PID', String(pid), '/T', '/F'], () => {})
+        return
+      } catch {
+        // Fallback to direct subprocess.kill
+      }
+    } else {
+      try {
+        killFn(-pid, signal)
+        return
+      } catch {
+        // Fallback to direct subprocess.kill if not a process group leader
+      }
+    }
+  }
+
+  try {
+    subprocess.kill(signal)
+  } catch {
+    // Process may have already exited
+  }
+}
+
 const cliExecute = async (args = []) => {
   const binary = MIGASFREE_BINARY
 
@@ -267,6 +304,7 @@ export {
   getScriptsPath,
   getMigasfreeBinary,
   quoteCmdArg,
+  killProcessTree,
   extractHostname,
   setTrustedMigasfreeHost,
   getTrustedMigasfreeHost,

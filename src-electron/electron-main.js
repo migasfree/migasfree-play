@@ -36,6 +36,7 @@ import {
   getClientVersion,
   getMigasfreeBinary,
   quoteCmdArg,
+  killProcessTree,
   extractHostname,
   getTrustedMigasfreeHost,
 } from './python-utils.js'
@@ -366,6 +367,7 @@ ipcMain.on('command:spawn', (event, payload) => {
         })
       : spawn(resolvedCommand, args, {
           shell: false,
+          detached: !isWindows,
           env: spawnEnv,
         })
 
@@ -377,7 +379,7 @@ ipcMain.on('command:spawn', (event, payload) => {
       )
       const proc = runningProcesses.get(id)
       if (proc && proc.subprocess) {
-        proc.subprocess.kill('SIGKILL')
+        killProcessTree(proc.subprocess, 'SIGKILL')
       }
       if (proc) {
         proc.status = 'failed'
@@ -480,7 +482,7 @@ ipcMain.on('command:kill', (_, payload) => {
     proc.status = 'cancelled'
     proc.exitCode = 1
     if (proc.subprocess) {
-      proc.subprocess.kill('SIGTERM')
+      killProcessTree(proc.subprocess, 'SIGTERM')
     }
   }
 })
@@ -692,6 +694,13 @@ if (!gotTheLock) {
       clearInterval(themePollInterval)
       themePollInterval = null
     }
+    for (const proc of runningProcesses.values()) {
+      clearTimeout(proc.timeoutId)
+      if (proc.status === 'running' && proc.subprocess) {
+        killProcessTree(proc.subprocess, 'SIGTERM')
+      }
+    }
+    runningProcesses.clear()
   })
 }
 

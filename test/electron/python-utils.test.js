@@ -1,7 +1,11 @@
 import fs from 'fs'
 import path from 'path'
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { getScriptsPath } from '../../src-electron/python-utils.js'
+import {
+  getScriptsPath,
+  quoteCmdArg,
+  killProcessTree,
+} from '../../src-electron/python-utils.js'
 
 describe('getScriptsPath()', () => {
   const originalResourcesPath = process.resourcesPath
@@ -51,5 +55,51 @@ describe('getScriptsPath()', () => {
     )
 
     expect(getScriptsPath()).toBe(path.join(fakeResources, 'app', 'scripts'))
+  })
+})
+
+describe('quoteCmdArg()', () => {
+  it('preserves outer double quotes and escapes internal JSON quotes and trailing backslashes', () => {
+    expect(quoteCmdArg('["firefox","vlc"]')).toBe('"[\\"firefox\\",\\"vlc\\"]"')
+    expect(quoteCmdArg('C:\\Program Files\\')).toBe('"C:\\Program Files\\\\"')
+  })
+
+  it('rejects control characters (CR, LF, NUL)', () => {
+    expect(() => quoteCmdArg('pkg\nwhoami')).toThrow()
+    expect(() => quoteCmdArg('pkg\rwhoami')).toThrow()
+    expect(() => quoteCmdArg('pkg\0whoami')).toThrow()
+  })
+})
+
+describe('killProcessTree()', () => {
+  it('signals the negative process group on POSIX and falls back to subprocess.kill', () => {
+    const killFn = vi.fn()
+    const subprocess = { pid: 4321, kill: vi.fn() }
+
+    killProcessTree(subprocess, 'SIGTERM', { platform: 'linux', killFn })
+    expect(killFn).toHaveBeenCalledWith(-4321, 'SIGTERM')
+    expect(subprocess.kill).not.toHaveBeenCalled()
+
+    const failingKill = vi.fn(() => {
+      throw new Error('ESRCH')
+    })
+    killProcessTree(subprocess, 'SIGKILL', {
+      platform: 'linux',
+      killFn: failingKill,
+    })
+    expect(subprocess.kill).toHaveBeenCalledWith('SIGKILL')
+  })
+
+  it('uses taskkill /PID /T /F on Windows', () => {
+    const execFileFn = vi.fn()
+    const subprocess = { pid: 9876, kill: vi.fn() }
+
+    killProcessTree(subprocess, 'SIGTERM', { platform: 'win32', execFileFn })
+    expect(execFileFn).toHaveBeenCalledWith(
+      'taskkill',
+      ['/PID', '9876', '/T', '/F'],
+      expect.any(Function),
+    )
+    expect(subprocess.kill).not.toHaveBeenCalled()
   })
 })
