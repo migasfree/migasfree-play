@@ -72,10 +72,9 @@ describe('Auth Store', () => {
       const store = useAuthStore()
       store.setServerInfo('https', 'api.example.com')
 
-      // Verify by checking that getToken uses these values
       window.electronAPI.token.request.mockResolvedValue({ token: 'abc' })
 
-      await store.getToken()
+      await store.requestToken()
 
       expect(window.electronAPI.token.request).toHaveBeenCalledWith(
         'https://api.example.com/token-auth/',
@@ -83,25 +82,16 @@ describe('Auth Store', () => {
     })
   })
 
-  describe('getToken()', () => {
-    it('uses cached token if available', async () => {
-      window.electronAPI.token.read.mockResolvedValue('cached-token')
-
-      const store = useAuthStore()
-      await store.getToken()
-
-      expect(store.token).toBe('Token cached-token')
-      expect(window.electronAPI.token.request).not.toHaveBeenCalled()
-    })
-
-    it('fetches new token from server if not cached', async () => {
-      window.electronAPI.token.read.mockResolvedValue('') // No local token
+  describe('requestToken() & saveToken()', () => {
+    it('fetches new token from server and saves it', async () => {
       window.electronAPI.token.request.mockResolvedValue({ token: 'new-token' })
 
       const store = useAuthStore()
       store.setServerInfo('https', 'api.example.com')
-      await store.getToken()
+      const newToken = await store.requestToken()
+      await store.saveToken(newToken)
 
+      expect(newToken).toBe('new-token')
       expect(store.token).toBe('Token new-token')
       expect(window.electronAPI.token.write).toHaveBeenCalledWith({
         token: 'new-token',
@@ -122,17 +112,18 @@ describe('Auth Store', () => {
       consoleSpy.mockRestore()
     })
 
-    it('returns error on invalid credentials', async () => {
-      window.electronAPI.token.read.mockResolvedValue('')
+    it('returns error on invalid credentials (400)', async () => {
       window.electronAPI.token.request.mockRejectedValue({
         response: { status: 400 },
       })
+      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
       const store = useAuthStore()
       store.setServerInfo('https', 'api.example.com')
-      const result = await store.getToken()
+      const result = await store.requestToken()
 
       expect(result).toEqual({ error: 'invalid_credentials' })
+      consoleSpy.mockRestore()
     })
 
     it('parses Electron IPC wrapped Error payload from token:request (400/401)', async () => {

@@ -75,23 +75,6 @@ export const useAuthStore = defineStore('auth', () => {
     setTokenChecked(false)
   }
 
-  const getToken = async () => {
-    const storedToken = await readToken()
-    if (storedToken) {
-      setToken(storedToken)
-      return
-    }
-
-    const newToken = await requestToken()
-    if (newToken && !newToken.error) {
-      await saveToken(newToken)
-      return
-    }
-
-    setToken('')
-    return newToken
-  }
-
   const checkToken = async () => {
     try {
       await api.get(`${_protocol}://${_host}${checkTokenApi.url}`, {
@@ -152,7 +135,6 @@ export const useAuthStore = defineStore('auth', () => {
     requestToken,
     saveToken,
     clearToken,
-    getToken,
     checkToken,
     checkUser,
     setToken,

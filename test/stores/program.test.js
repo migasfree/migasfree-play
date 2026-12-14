@@ -140,6 +140,11 @@ describe('Program Store', () => {
     expect(serverStore.protocol).toBe('http')
     expect(serverStore.host).toBe('migasfree.org')
     expect(authStore.token).toBe('Token valid-token')
+    expect(authStore.isTokenChecked).toBe(true)
+    expect(api.get).not.toHaveBeenCalledWith(
+      expect.stringContaining('/rest-auth/user/'),
+      expect.anything(),
+    )
   })
 
   it('init() stops app if client version is too low', async () => {

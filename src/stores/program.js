@@ -77,7 +77,11 @@ export const useProgramStore = defineStore('program', () => {
           authStore.setToken(storedToken)
           const checkResult = await authStore.checkToken()
           if (checkResult?.success) return
-          await authStore.clearToken()
+          if (checkResult?.error === 'no_connection') {
+            setStatus(gettext.$gettext('There is no connection to the server'))
+            setStopApp()
+            return
+          }
         }
 
         const newToken = await authStore.requestToken()
@@ -100,11 +104,7 @@ export const useProgramStore = defineStore('program', () => {
         }
 
         await authStore.saveToken(newToken)
-        const verifyResult = await authStore.checkToken()
-        if (!verifyResult?.success) {
-          setStatus(gettext.$gettext('Token validation failed'))
-          setStopApp()
-        }
+        authStore.setTokenChecked(true)
       })(),
     ])
     if (appIsStopped.value) return
