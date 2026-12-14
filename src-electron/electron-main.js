@@ -11,6 +11,7 @@ import {
   Menu,
   screen,
   ipcMain,
+  shell,
 } from 'electron'
 import {
   unlinkSync,
@@ -39,7 +40,12 @@ import {
 import registerUserHandlers from './handlers/user.js'
 import registerAppsHandlers from './handlers/apps.js'
 import registerDevicesHandlers from './handlers/devices.js'
-import { validateSpawn, validateCommandId } from './ipc-validation.js'
+import {
+  validateSpawn,
+  validateCommandId,
+  isAllowedExternalUrl,
+  isAllowedNavigation,
+} from './ipc-validation.js'
 import { platform, isWindows, isDarwin } from './platform-helper.js'
 const currentDir = fileURLToPath(new URL('.', import.meta.url))
 const runningProcesses = new Map() // Store running command processes for IPC
@@ -590,6 +596,29 @@ async function createWindow() {
   })
 
   mainWindow.webContents.session.setProxy({ mode: 'system' })
+
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (isAllowedExternalUrl(url)) {
+      shell.openExternal(url).catch((err) => {
+        console.error('[Security] Failed to open external URL:', err)
+      })
+    } else {
+      console.warn(`[Security] Blocked window.open to disallowed URL: ${url}`)
+    }
+    return { action: 'deny' }
+  })
+
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    const allowed = isAllowedNavigation(url, {
+      isDev: Boolean(process.env.DEV),
+      appUrl: process.env.APP_URL || '',
+      currentUrl: mainWindow.webContents.getURL(),
+    })
+    if (!allowed) {
+      console.warn(`[Security] Blocked navigation to disallowed URL: ${url}`)
+      event.preventDefault()
+    }
+  })
 
   if (process.env.DEV) {
     mainWindow.loadURL(process.env.APP_URL)

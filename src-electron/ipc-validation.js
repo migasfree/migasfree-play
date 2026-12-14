@@ -173,3 +173,42 @@ export function validateTokenRequest(url, username, password) {
     throw new Error('Password must be a string')
   }
 }
+
+export function isAllowedExternalUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return false
+  try {
+    const parsed = new URL(rawUrl)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+export function isAllowedNavigation(
+  targetUrl,
+  { isDev = false, appUrl = '', currentUrl = '' } = {},
+) {
+  if (typeof targetUrl !== 'string' || !targetUrl.trim()) return false
+
+  try {
+    const target = new URL(targetUrl)
+
+    if (isDev && appUrl) {
+      const allowedOrigin = new URL(appUrl).origin
+      return target.origin === allowedOrigin
+    }
+
+    if (target.protocol !== 'file:') return false
+
+    if (currentUrl) {
+      const current = new URL(currentUrl)
+      return (
+        current.protocol === 'file:' && target.pathname === current.pathname
+      )
+    }
+
+    return target.pathname.endsWith('/index.html')
+  } catch {
+    return false
+  }
+}

@@ -31,6 +31,7 @@
             :href="link"
             type="a"
             target="_blank"
+            rel="noopener noreferrer"
             no-caps
             size="21px"
           >

@@ -6,6 +6,8 @@ import {
   validatePackages,
   validateCredentials,
   validateDeviceAssignment,
+  isAllowedExternalUrl,
+  isAllowedNavigation,
 } from '../../src-electron/ipc-validation.js'
 
 describe('IPC Validation', () => {
@@ -138,6 +140,48 @@ describe('IPC Validation', () => {
       expect(() => validatePackages(['libstdc++6', 'python3.11'])).not.toThrow()
       expect(() => validateDeviceAssignment('', true)).toThrow()
       expect(() => validateDeviceAssignment(42, true)).not.toThrow()
+    })
+  })
+
+  describe('isAllowedExternalUrl() & isAllowedNavigation()', () => {
+    it('allows only http and https external URLs', () => {
+      expect(isAllowedExternalUrl('https://migasfree.example.com/app')).toBe(
+        true,
+      )
+      expect(isAllowedExternalUrl('http://localhost:8000')).toBe(true)
+      expect(isAllowedExternalUrl('file:///etc/passwd')).toBe(false)
+      expect(isAllowedExternalUrl('javascript:alert(1)')).toBe(false)
+      expect(isAllowedExternalUrl('data:text/html,<h1>x</h1>')).toBe(false)
+      expect(isAllowedExternalUrl('')).toBe(false)
+      expect(isAllowedExternalUrl(null)).toBe(false)
+    })
+
+    it('restricts production navigation to the loaded index.html file URL', () => {
+      const currentUrl = 'file:///usr/share/migasfree-play/index.html#/details'
+      expect(
+        isAllowedNavigation(
+          'file:///usr/share/migasfree-play/index.html#/apps',
+          { isDev: false, currentUrl },
+        ),
+      ).toBe(true)
+      expect(
+        isAllowedNavigation('file:///etc/passwd', { isDev: false, currentUrl }),
+      ).toBe(false)
+      expect(
+        isAllowedNavigation('https://evil.example.com', {
+          isDev: false,
+          currentUrl,
+        }),
+      ).toBe(false)
+    })
+
+    it('restricts dev navigation to APP_URL origin only', () => {
+      const opts = { isDev: true, appUrl: 'http://localhost:9999/' }
+      expect(isAllowedNavigation('http://localhost:9999/#/apps', opts)).toBe(
+        true,
+      )
+      expect(isAllowedNavigation('http://localhost:8080/', opts)).toBe(false)
+      expect(isAllowedNavigation('https://evil.example.com/', opts)).toBe(false)
     })
   })
 })
