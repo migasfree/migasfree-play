@@ -11,7 +11,7 @@
 - **UI Framework**: Vue 3 + Quasar 2.20 (Vite)
 - **State Management**: Pinia 3.x
 - **Language**: JavaScript (ES6 Modules) / Vue SFC
-- **System Integration**: Cross-platform (Linux/Windows) through `python-shell` and `migasfree-client`.
+- **System Integration**: Cross-platform (Linux/Windows) through Node's `execFile` (`cliExecute`/`pythonExecute`) and `migasfree-client`.
 
 ## 2. Setup & Commands
 
@@ -44,7 +44,7 @@ Use `yarn` for package management.
 - **`src-electron/`**: Electron-specific backend code.
   - `electron-main.js`: Main process managing window lifecycle and system hooks.
   - `electron-preload.js`: The bridge providing secure IPC to the renderer.
-- **`packaging/`**: Configuration for Linux (`.deb`) and Windows installers.
+- **`packaging/`**: Configuration for Linux (`.deb`, `.rpm`, Arch `PKGBUILD`) and Windows (`wpt`) installers.
 
 ## 5. Available Skills & Specialized Constraints
 
@@ -65,7 +65,7 @@ This project is supported by specialized AI Skills in `.agent/skills`. **ALWAYS*
 3. **Environment**: Use `.env` for development-specific configuration.
 4. **Sandboxing**: When building or running, the `--no-sandbox` flags in scripts are currently required for containerized environments.
 5. **i18n Integrity**: Ensure that new string literals are correctly wrapped for translation extraction.
-6. **Version Updates**: When changing the project version, make sure to also update the version in metadata.json accordingly.
+6. **Version Updates**: When changing the project version in `package.json`, also update `packaging/wpt/pms/metadata.json`, `packaging/PKGBUILD`, `packaging/rpm/migasfree-play.spec`, and `packaging/debian/changelog`.
 
 ## 7. Client/Server Version Compatibility Matrix
 

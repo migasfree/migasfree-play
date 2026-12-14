@@ -12,7 +12,7 @@ Desktop application for the [Migasfree](https://github.com/migasfree) ecosystem.
 - 🏷️ **Tag Management** - View and modify computer tags
 - 🔄 **Synchronization** - Sync with Migasfree server
 - 📊 **Execution History** - Track command execution logs
-- 🌐 **Multi-language** - Available in 5 languages
+- 🌐 **Multi-language** - Available in 6 languages
 - 🌙 **Dark Mode** - Full dark theme support
 
 ## Screenshots
@@ -49,10 +49,8 @@ The documentation is organized using the **Diátaxis** framework:
 
 ### 1. Requirements
 
-- Node.js >= 22.12.0
-- Yarn >= 1.21.1
-- Python >= 3.6
-- migasfree-client >= 4.20 (production)
+- **Development / Build**: Node.js >= 22.12.0, Yarn >= 1.21.1
+- **Production (Runtime)**: `migasfree-client >= 4.20` (Electron bundles its own Node.js runtime; system `nodejs` is not required). Python >= 3.6 is only needed for `migasfree-client` v4 compatibility.
 
 ### 2. Installation
 

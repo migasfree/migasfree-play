@@ -19,41 +19,43 @@ migasfree-play/
 │   ├── stores/                # Pinia Stores (Business Logic)
 │   ├── pages/                 # Main views
 │   ├── components/            # Reusable components
-│   └── i18n/                  # Translations (5 languages)
+│   └── i18n/                  # Translations (6 languages)
 │
 ├── 🧪 test/                   # Unit tests
-└── 📋 packaging/              # Debian/RPM packaging
+└── 📋 packaging/              # Debian/RPM/Arch/WPT packaging
 ```
 
 ## 📡 IPC Channels
 
-| Channel                       | Type    | Description                                                  |
-| ----------------------------- | ------- | ------------------------------------------------------------ |
-| `app:get-env-config`          | invoke  | Get MFP\_\* environment variables                            |
-| `app:get-platform`            | invoke  | Get OS platform (linux/win32)                                |
-| `app:get-sync-after-start`    | invoke  | Check if synchronization on startup is requested             |
-| `app:set-can-exit`            | send    | Toggle window close prevention                               |
-| `app:trigger-sync`            | receive | Listen for synchronization requests from secondary instances |
-| `app:start-update-polling`    | receive | Start tracking FS changes for background app updates         |
-| `app:stop-update-polling`     | receive | Stop tracking FS changes after a 60-second cooldown tail     |
-| `app:update-available`        | send    | Notify renderer that a background update occurred            |
-| `app:relaunch`                | receive | Restart the application safely                               |
-| `window:show`                 | invoke  | Force show the application window                            |
-| `preferences:read`            | invoke  | Read `settings.json` file                                    |
-| `preferences:write`           | invoke  | Write to `settings.json` file                                |
-| `preferences:get-server-info` | invoke  | Get server URL from migasfree-client                         |
-| `token:request`               | invoke  | Get authentication token from server                         |
-| `command:spawn`               | send    | Execute `migasfree` system command                           |
-| `command:kill`                | send    | Terminate running command process                            |
+| Channel                                                                          | Type    | Description                                                               |
+| -------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------- |
+| `app:get-env-config`                                                             | invoke  | Get non-sensitive `MFP_*` config (`executionsLimit`)                      |
+| `app:get-platform`                                                               | invoke  | Get OS platform (`linux`/`win32`)                                         |
+| `app:get-sync-after-start`                                                       | invoke  | Check if synchronization on startup is requested                          |
+| `app:set-can-exit`                                                               | send    | Toggle window close prevention                                            |
+| `app:trigger-sync`                                                               | receive | Listen for synchronization requests from secondary instances              |
+| `app:update-available`                                                           | receive | Notify renderer that a background app update occurred                     |
+| `app:relaunch`                                                                   | send    | Restart the application safely                                            |
+| `window:show`                                                                    | invoke  | Force show the application window                                         |
+| `window:is-minimized`                                                            | invoke  | Check whether the window is minimized                                     |
+| `window:close`                                                                   | invoke  | Close the application window                                              |
+| `theme:should-use-dark-colors`                                                   | invoke  | Query effective OS dark theme (async, root-safe on Linux)                 |
+| `theme:native-updated`                                                           | receive | Notify renderer when OS theme preference changes                          |
+| `preferences:*`                                                                  | invoke  | Read/write `settings.json` and query client/server config                 |
+| `token:*`                                                                        | invoke  | Read/write cached token (`0600`) and request server auth token            |
+| `packages:*`                                                                     | invoke  | Query available, installed, and inventory packages                        |
+| `apps:*` / `devices:*` / `computer:*` / `tags:*` / `executions:*` / `user:check` | invoke  | Domain IPC handlers backed by `migasfree` CLI (v5) or Python scripts (v4) |
+| `command:spawn`                                                                  | send    | Execute allowlisted `migasfree` system command (`shell: false`)           |
+| `command:kill`                                                                   | send    | Terminate running command process tree                                    |
 
 ## 🔐 Environment Variables
 
-| Variable               | Description                        | Default          |
-| ---------------------- | ---------------------------------- | ---------------- |
-| `MFP_USER`             | Username for server authentication | `migasfree-play` |
-| `MFP_PASSWORD`         | Password for server authentication | `migasfree-play` |
-| `MFP_EXECUTIONS_LIMIT` | Concurrent executions limit (int)  | `5`              |
-| `MFP_QUASAR_PORT`      | Dev server port (Development only) | `9999`           |
+| Variable               | Description                                | Default          |
+| ---------------------- | ------------------------------------------ | ---------------- |
+| `MFP_USER`             | Username for server authentication         | `migasfree-play` |
+| `MFP_PASSWORD`         | Password for server authentication         | `migasfree-play` |
+| `MFP_EXECUTIONS_LIMIT` | Maximum stored executions in history (int) | `5`              |
+| `MFP_QUASAR_PORT`      | Dev server port (Development only)         | `9999`           |
 
 > **Note on Client v5**: When working with `migasfree-client` v5 or higher, `MFP_USER` and `MFP_PASSWORD` are completely **optional and innocuous**. Mutual TLS (mTLS) is automatically enabled using the system's client certificates, rendering plaintext password authentication unnecessary.
 
@@ -117,12 +119,12 @@ makepkg
 
 File location: `~/.migasfree-play/settings.json` (usually `/root/.migasfree-play/` when running with sudo)
 
-| Key                 | Description                      | Type    |
-| ------------------- | -------------------------------- | ------- |
-| `language`          | App locale (e.g., `es_ES`)       | string  |
-| `dark_mode`         | Dark theme toggle                | boolean |
-| `show_sync_details` | Show detailed logs in sync       | boolean |
-| `show_*`            | Toggle visibility of UI sections | boolean |
+| Key                 | Description                            | Type    |
+| ------------------- | -------------------------------------- | ------- |
+| `language`          | App locale (e.g., `es_ES`)             | string  |
+| `dark_mode`         | Theme mode (`system`, `light`, `dark`) | string  |
+| `show_sync_details` | Show detailed logs in sync             | boolean |
+| `show_*`            | Toggle visibility of UI sections       | boolean |
 
 ## 🌐 Available Languages
 

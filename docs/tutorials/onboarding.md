@@ -40,8 +40,8 @@ yarn test
 ## 💡 Next Steps
 
 - **Add a feature**: Explore `src/stores/` to see how business logic is handled.
-- **Fix a bug**: Check the [Troubleshooting Guide](TROUBLESHOOTING.md).
-- **Contribute**: Read our contributing guidelines in [README.md](../README.md).
+- **Fix a bug**: Check the [Troubleshooting Guide](../how-to/troubleshooting.md).
+- **Contribute**: Read our overview in [README.md](../../README.md).
 
 ---
 

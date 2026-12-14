@@ -16,8 +16,9 @@ If the application cannot connect to the Migasfree server:
 
 ## ❌ How to solve certificate errors
 
-1. For development, the `--ignore-certificate-errors` flag is automatically applied when running `yarn dev`.
-2. For production, ensure your server has a valid certificate from a trusted CA.
+1. Electron verifies TLS certificates normally against the system trust store.
+2. For servers using a private or self-signed CA, certificate error fallback is scoped strictly to the configured Migasfree server host (from `/etc/migasfree.conf`) via `session.setCertificateVerifyProc`.
+3. For production deployments, install your organization's CA certificate in the system trust store or use a certificate issued by a trusted CA.
 
 ## ❌ How to fix "Insecure Credentials" warning
 
