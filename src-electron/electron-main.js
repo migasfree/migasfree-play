@@ -3,7 +3,8 @@
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import os from 'node:os'
-import { spawn, execFileSync } from 'child_process'
+import { spawn, execFile } from 'child_process'
+import { promisify } from 'node:util'
 import {
   app,
   BrowserWindow,
@@ -22,7 +23,7 @@ import {
   statSync,
   existsSync,
   writeFileSync,
-  readFileSync,
+  promises as fsPromises,
 } from 'node:fs'
 
 import { envDefaults } from '../src/config/app.conf.js'
@@ -53,8 +54,11 @@ import { platform, isWindows, isDarwin } from './platform-helper.js'
 const currentDir = fileURLToPath(new URL('.', import.meta.url))
 const runningProcesses = new Map() // Store running command processes for IPC
 
+const execFileAsync = promisify(execFile)
+let cachedSudoUid = null
+
 /**
- * Detect the real user's dark mode when running as root (sudo).
+ * Detect the real user's dark mode asynchronously when running as root (sudo).
  * nativeTheme is blind to the user's D-Bus session in that case.
  *
  * Detection cascade (cross-DE):
@@ -64,16 +68,20 @@ const runningProcesses = new Map() // Store running command processes for IPC
  *
  * Returns true (dark), false (light), or null if not applicable / undetectable.
  */
-function getRealUserDarkMode() {
+async function getRealUserDarkMode() {
   if (process.platform !== 'linux' || process.getuid?.() !== 0) return null
 
   const sudoUser = process.env.SUDO_USER
   if (!sudoUser) return null
 
   try {
-    const uid = execFileSync('id', ['-u', sudoUser], { timeout: 1000 })
-      .toString()
-      .trim()
+    if (!cachedSudoUid) {
+      const { stdout } = await execFileAsync('id', ['-u', sudoUser], {
+        timeout: 1000,
+      })
+      cachedSudoUid = stdout.trim()
+    }
+    const uid = cachedSudoUid
     const busPath = `/run/user/${uid}/bus`
     if (!existsSync(busPath)) return null
 
@@ -87,7 +95,7 @@ function getRealUserDarkMode() {
 
     // 1. XDG portal: uint32 0 = no-preference, 1 = dark, 2 = light
     try {
-      const out = execFileSync(
+      const { stdout } = await execFileAsync(
         'dbus-send',
         [
           '--session',
@@ -100,38 +108,35 @@ function getRealUserDarkMode() {
           'string:color-scheme',
         ],
         { timeout: 2000, env: userEnv },
-      ).toString()
-      const m = out.match(/uint32\s+(\d+)/)
+      )
+      const m = stdout.match(/uint32\s+(\d+)/)
       if (m) {
         const v = parseInt(m[1], 10)
         if (v === 1) return true
         if (v === 2) return false
-        // v === 0: no preference — fall through to gsettings for a precise answer
       }
     } catch {
       // Portal not available (old DE or KDE < 5.25)
     }
 
     // 2. GNOME gsettings
-    // Returns 'prefer-dark', 'prefer-light', or 'default' (treated as light).
-    // Once gsettings responds we always return a boolean — never fall through.
     try {
-      const s = execFileSync(
+      const { stdout } = await execFileAsync(
         'gsettings',
         ['get', 'org.gnome.desktop.interface', 'color-scheme'],
         { timeout: 2000, env: userEnv },
       )
-        .toString()
-        .trim()
-      // Any value other than 'prefer-dark' (including 'default') means light mode
-      return s.includes('prefer-dark')
+      return stdout.trim().includes('prefer-dark')
     } catch {
       // Not GNOME
     }
 
     // 3. KDE kdeglobals (plain text file — no D-Bus needed)
     try {
-      const cfg = readFileSync(`/home/${sudoUser}/.config/kdeglobals`, 'utf8')
+      const cfg = await fsPromises.readFile(
+        `/home/${sudoUser}/.config/kdeglobals`,
+        'utf8',
+      )
       const m = cfg.match(/^ColorScheme=(.+)$/m)
       if (m) return m[1].toLowerCase().includes('dark')
     } catch {
@@ -144,44 +149,19 @@ function getRealUserDarkMode() {
   }
 }
 
-/**
- * Poll-based hot-switch for root-launched apps.
- *
- * D-Bus security policy allows root to make synchronous calls to the user's
- * session bus (used successfully in getRealUserDarkMode) but blocks signal
- * subscriptions across UIDs. Instead of fighting that restriction, we poll
- * getRealUserDarkMode() every 2 s and send 'theme:native-updated' to the
- * renderer only when the value actually changes.
- */
-let themePollInterval = null
-let lastPolledDarkMode = null
+let lastCheckedDarkMode = null
+let nativeThemeListenerRegistered = false
 
-function startUserThemePoll(win) {
-  if (themePollInterval) return
-
-  lastPolledDarkMode = getRealUserDarkMode()
-  console.log(
-    `[ThemeWatcher] polling started (current: ${
-      lastPolledDarkMode === null
-        ? 'unknown'
-        : lastPolledDarkMode
-          ? 'dark'
-          : 'light'
-    })`,
-  )
-
-  themePollInterval = setInterval(() => {
-    const current = getRealUserDarkMode()
-    if (current !== null && current !== lastPolledDarkMode) {
-      lastPolledDarkMode = current
-      console.log(
-        `[ThemeWatcher] theme changed → ${current ? 'dark' : 'light'}`,
-      )
-      if (win && !win.isDestroyed()) {
-        win.webContents.send('theme:native-updated')
-      }
+async function refreshRootUserTheme(win) {
+  const current = await getRealUserDarkMode()
+  if (current === null) return
+  if (lastCheckedDarkMode !== null && current !== lastCheckedDarkMode) {
+    console.log(`[ThemeWatcher] theme changed → ${current ? 'dark' : 'light'}`)
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('theme:native-updated')
     }
-  }, 2000)
+  }
+  lastCheckedDarkMode = current
 }
 
 // Register new IPC handlers
@@ -283,11 +263,14 @@ ipcMain.on('app:set-can-exit', (_, value) => {
   app.canExit = value
 })
 
-ipcMain.handle('theme:should-use-dark-colors', () => {
+ipcMain.handle('theme:should-use-dark-colors', async () => {
   // When running as root, nativeTheme can't see the real user's theme.
-  // Try to read it via gsettings from the user's D-Bus session.
-  const realUserDark = getRealUserDarkMode()
-  if (realUserDark !== null) return realUserDark
+  // Try to read it asynchronously from the user's D-Bus session / DE config.
+  const realUserDark = await getRealUserDarkMode()
+  if (realUserDark !== null) {
+    lastCheckedDarkMode = realUserDark
+    return realUserDark
+  }
   return nativeTheme.shouldUseDarkColors
 })
 
@@ -640,14 +623,18 @@ async function createWindow() {
 
   // Forward OS theme changes to the renderer.
   // When running as root (sudo), nativeTheme.on('updated') never fires for
-  // the regular user's session, so we use a gsettings monitor subprocess instead.
+  // the regular user's session, so we re-check asynchronously on startup & focus.
   if (
     process.platform === 'linux' &&
     process.getuid?.() === 0 &&
     process.env.SUDO_USER
   ) {
-    startUserThemePoll(mainWindow)
-  } else {
+    refreshRootUserTheme(mainWindow)
+    mainWindow.on('focus', () => {
+      refreshRootUserTheme(mainWindow)
+    })
+  } else if (!nativeThemeListenerRegistered) {
+    nativeThemeListenerRegistered = true
     nativeTheme.on('updated', () => {
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('theme:native-updated')
@@ -655,8 +642,8 @@ async function createWindow() {
     })
   }
 
-  // Start the IPC bindings for Auto-Update events
-  setupAutoUpdateIPC(mainWindow)
+  // Start the IPC bindings for Auto-Update events (idempotent)
+  setupAutoUpdateIPC()
 }
 
 if (!gotTheLock) {
@@ -690,9 +677,17 @@ if (!gotTheLock) {
   })
 
   app.on('before-quit', () => {
-    if (themePollInterval) {
-      clearInterval(themePollInterval)
-      themePollInterval = null
+    if (updateBackgroundInterval) {
+      clearInterval(updateBackgroundInterval)
+      updateBackgroundInterval = null
+    }
+    if (updatePollingInterval) {
+      clearInterval(updatePollingInterval)
+      updatePollingInterval = null
+    }
+    if (updateTimeout) {
+      clearTimeout(updateTimeout)
+      updateTimeout = null
     }
     for (const proc of runningProcesses.values()) {
       clearTimeout(proc.timeoutId)
@@ -704,7 +699,9 @@ if (!gotTheLock) {
   })
 }
 
+let autoUpdateInitialized = false
 let updateNotified = false
+let updateBackgroundInterval = null
 let updatePollingInterval = null
 let updateTimeout = null
 let lastMtime = 0
@@ -714,7 +711,10 @@ let lastMtime = 0
  * If the package manager updates the app in background, we notify the Renderer
  * to show a "Restart Required" prompt.
  */
-function setupAutoUpdateIPC(win) {
+function setupAutoUpdateIPC() {
+  if (autoUpdateInitialized) return
+  autoUpdateInitialized = true
+
   let appPath = app.getAppPath()
 
   // In development, watch a dummy file
@@ -752,8 +752,8 @@ function setupAutoUpdateIPC(win) {
           console.log(
             `[AutoUpdate] Detected background update at ${appPath}. Notifying UI...`,
           )
-          if (win && !win.isDestroyed()) {
-            win.webContents.send('app:update-available')
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('app:update-available')
           }
         }
         lastMtime = currentMtime
@@ -764,7 +764,7 @@ function setupAutoUpdateIPC(win) {
   }
 
   // Start low-frequency continuous background polling (every 10 seconds)
-  setInterval(pollFile, 10000)
+  updateBackgroundInterval = setInterval(pollFile, 10000)
 
   ipcMain.on('app:start-update-polling', () => {
     if (updateNotified) return
@@ -793,6 +793,11 @@ function setupAutoUpdateIPC(win) {
       '[AutoUpdate] Stopping high-frequency FS polling in 60 seconds (cooldown tail)...',
     )
 
+    if (updateTimeout) {
+      clearTimeout(updateTimeout)
+      updateTimeout = null
+    }
+
     // Keep surveying for a minute after the task finished to catch the pkg manager trailing moves
     updateTimeout = setTimeout(() => {
       if (updatePollingInterval) {
@@ -802,6 +807,7 @@ function setupAutoUpdateIPC(win) {
         clearInterval(updatePollingInterval)
         updatePollingInterval = null
       }
+      updateTimeout = null
     }, 60000)
   })
 }

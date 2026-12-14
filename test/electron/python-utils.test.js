@@ -5,6 +5,9 @@ import {
   getScriptsPath,
   quoteCmdArg,
   killProcessTree,
+  DEFAULT_CLI_TIMEOUT_MS,
+  getClientVersion,
+  clearVersionCache,
 } from '../../src-electron/python-utils.js'
 
 describe('getScriptsPath()', () => {
@@ -101,5 +104,18 @@ describe('killProcessTree()', () => {
       expect.any(Function),
     )
     expect(subprocess.kill).not.toHaveBeenCalled()
+  })
+})
+
+describe('CLI timeout & cache resilience', () => {
+  it('defines a positive default CLI timeout', () => {
+    expect(DEFAULT_CLI_TIMEOUT_MS).toBeGreaterThan(0)
+    expect(DEFAULT_CLI_TIMEOUT_MS).toBeLessThanOrEqual(120000)
+  })
+
+  it('exposes clearVersionCache for resetting version memoization', () => {
+    expect(typeof clearVersionCache).toBe('function')
+    expect(typeof getClientVersion).toBe('function')
+    clearVersionCache()
   })
 })

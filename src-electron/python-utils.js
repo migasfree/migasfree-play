@@ -147,7 +147,12 @@ const killProcessTree = (
   }
 }
 
-const cliExecute = async (args = []) => {
+const DEFAULT_CLI_TIMEOUT_MS = 60000
+
+const cliExecute = async (
+  args = [],
+  { timeout = DEFAULT_CLI_TIMEOUT_MS } = {},
+) => {
   const binary = MIGASFREE_BINARY
 
   if (debug) {
@@ -164,12 +169,14 @@ const cliExecute = async (args = []) => {
         shell: true,
         windowsVerbatimArguments: true,
         maxBuffer: 1024 * 1024 * 50,
+        timeout,
         env: pythonShellOptions.env,
       })
       stdout = result.stdout
     } else {
       const result = await execFileAsync(binary, args, {
         maxBuffer: 1024 * 1024 * 50,
+        timeout,
         env: pythonShellOptions.env,
       })
       stdout = result.stdout
@@ -253,7 +260,7 @@ const getClientVersion = () => {
         const results = await cliExecute(['--quiet', 'version'])
         const lines = results.trim().split('\n')
         return lines[lines.length - 1].trim()
-      } catch (error) {
+      } catch {
         try {
           const results = await cliExecute(['--version'])
           const lines = results.trim().split('\n')
@@ -265,6 +272,8 @@ const getClientVersion = () => {
             const results = await pythonExecute(code)
             return results.trim()
           } catch {
+            // Do not permanently cache transient fallback failures
+            clientVersionPromise = null
             return '4.0' // safe fallback
           }
         }
@@ -277,14 +286,19 @@ const getClientVersion = () => {
 const getConfInfo = () => {
   if (!confInfoPromise) {
     confInfoPromise = (async () => {
-      const version = await getClientVersion()
-      if (version.startsWith('4.')) {
-        throw new Error('Configuration info not supported on client v4')
+      try {
+        const version = await getClientVersion()
+        if (version.startsWith('4.')) {
+          throw new Error('Configuration info not supported on client v4')
+        }
+        const results = await cliExecute(['--quiet', 'conf', '--json'])
+        const lines = results.trim().split('\n')
+        const jsonLine = lines[lines.length - 1].trim()
+        return JSON.parse(jsonLine)
+      } catch (error) {
+        confInfoPromise = null
+        throw error
       }
-      const results = await cliExecute(['--quiet', 'conf', '--json'])
-      const lines = results.trim().split('\n')
-      const jsonLine = lines[lines.length - 1].trim()
-      return JSON.parse(jsonLine)
     })()
   }
   return confInfoPromise
@@ -294,6 +308,10 @@ const clearConfCache = () => {
   confInfoPromise = null
 }
 
+const clearVersionCache = () => {
+  clientVersionPromise = null
+}
+
 export {
   debug,
   pythonExecute,
@@ -301,6 +319,8 @@ export {
   getClientVersion,
   getConfInfo,
   clearConfCache,
+  clearVersionCache,
+  DEFAULT_CLI_TIMEOUT_MS,
   getScriptsPath,
   getMigasfreeBinary,
   quoteCmdArg,
