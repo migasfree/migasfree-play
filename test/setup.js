@@ -14,7 +14,6 @@ global.window.electronAPI = {
     executionsLimit: 5,
   }),
   setCanExit: vi.fn(),
-  log: vi.fn(),
 
   // Window Control
   show: vi.fn().mockResolvedValue(undefined),

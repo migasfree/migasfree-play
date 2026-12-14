@@ -240,13 +240,6 @@ console.error = (...args) => {
   originalError.apply(console, args)
 }
 
-ipcMain.on('app:log', (_, payload) => {
-  if (!payload || typeof payload !== 'object') return
-  const { message, type } = payload
-  if (typeof message !== 'string') return
-  logStream(message, typeof type === 'string' ? type : 'INFO')
-})
-
 // IPC Handlers - App State
 ipcMain.handle('app:get-sync-after-start', () => app.syncAfterStart)
 ipcMain.handle('app:get-platform', () => platform)
@@ -585,6 +578,27 @@ async function createWindow() {
       event.preventDefault()
     }
   })
+
+  mainWindow.webContents.on(
+    'console-message',
+    (event, legacyLevel, legacyMessage) => {
+      const message =
+        typeof event?.message === 'string' ? event.message : legacyMessage
+      if (typeof message !== 'string') return
+      const rawLevel = event?.level ?? legacyLevel
+      const levelMap = {
+        0: 'DEBUG',
+        1: 'INFO',
+        2: 'WARN',
+        3: 'ERROR',
+        debug: 'DEBUG',
+        info: 'INFO',
+        warning: 'WARN',
+        error: 'ERROR',
+      }
+      logStream(message, levelMap[rawLevel] || 'INFO')
+    },
+  )
 
   if (process.env.DEV) {
     mainWindow.loadURL(process.env.APP_URL)
