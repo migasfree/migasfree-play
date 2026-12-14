@@ -44,8 +44,7 @@ const devicesStore = useDevicesStore()
 const serverStore = useServerStore()
 
 const { devices, filteredDevices } = storeToRefs(devicesStore)
-
-const manageDevices = serverStore.manageDevices
+const { manageDevices } = storeToRefs(serverStore)
 
 useMeta({ title: $gettext('Devices') })
 
@@ -56,7 +55,7 @@ const { isUpdating, sync } = usePageSync(async () => {
 })
 
 onMounted(() => {
-  if (manageDevices && !devicesStore.hasLoaded) {
+  if (manageDevices.value && !devicesStore.hasLoaded) {
     sync()
   }
 })

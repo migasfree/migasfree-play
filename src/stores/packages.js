@@ -16,23 +16,9 @@ export const usePackagesStore = defineStore('packages', () => {
   const installed = ref([])
   const inventory = ref([])
 
-  const API_METHODS = {
-    '/packages/available/': window.electronAPI.packages.getAvailable,
-    '/packages/installed/': window.electronAPI.packages.getInstalled,
-    '/packages/inventory/': window.electronAPI.packages.getInventory,
-  }
-
-  const fetchPackages = async (endpoint, method = 'get', payload = null) => {
+  const runPackageFetch = async (fn) => {
     try {
-      const methodFn = API_METHODS[endpoint]
-      if (!methodFn) throw new Error(`Unknown endpoint: ${endpoint}`)
-
-      const data =
-        method === 'post'
-          ? await methodFn(payload, clientVersion.value)
-          : await methodFn(clientVersion.value)
-
-      return data || []
+      return (await fn()) || []
     } catch (error) {
       uiStore.notifyError(error)
       return []
@@ -41,7 +27,9 @@ export const usePackagesStore = defineStore('packages', () => {
 
   const setAvailablePackages = async () => {
     if (!computerStore.isRegistered) return
-    available.value = await fetchPackages('/packages/available/')
+    available.value = await runPackageFetch(() =>
+      window.electronAPI.packages.getAvailable(clientVersion.value),
+    )
   }
 
   const setInstalledPackages = async (appsPackagesList = []) => {
@@ -54,12 +42,16 @@ export const usePackagesStore = defineStore('packages', () => {
       list = appsStore.getAppsPackages || []
     }
 
-    installed.value = await fetchPackages('/packages/installed/', 'post', list)
+    installed.value = await runPackageFetch(() =>
+      window.electronAPI.packages.getInstalled(list, clientVersion.value),
+    )
   }
 
   const setInventory = async () => {
     if (!computerStore.isRegistered) return
-    inventory.value = await fetchPackages('/packages/inventory/')
+    inventory.value = await runPackageFetch(() =>
+      window.electronAPI.packages.getInventory(clientVersion.value),
+    )
   }
 
   const availableSet = computed(() => new Set(available.value))

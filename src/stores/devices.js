@@ -30,6 +30,7 @@ export const useDevicesStore = defineStore('devices', () => {
   const assignedLogicalDevices = ref([])
   const filteredDevices = ref([])
   const hasLoaded = ref(false)
+  let pendingAvailableDevices = null
 
   const tokenRequest = async (method, url, payload = null) => {
     const config = { headers: { Authorization: token.value } }
@@ -52,6 +53,7 @@ export const useDevicesStore = defineStore('devices', () => {
 
   const computerDevices = async () => {
     devices.value = []
+    pendingAvailableDevices = null
 
     if (!computerStore.isRegistered) return
 
@@ -134,6 +136,10 @@ export const useDevicesStore = defineStore('devices', () => {
         availableCache = await window.electronAPI.devices.getAvailable()
       }
 
+      if (availableCache) {
+        pendingAvailableDevices = availableCache
+      }
+
       // Process sequentially to avoid race conditions with duplicate checks
       for (const item of assignedLogicalDevices.value) {
         if (item.device && item.device.id) {
@@ -182,6 +188,9 @@ export const useDevicesStore = defineStore('devices', () => {
           `${initialUrl.value.token}${tokenApi.availableDevices}${cid.value}&page_size=${Number.MAX_SAFE_INTEGER}`,
         )
         results = response.data.results
+      } else if (pendingAvailableDevices) {
+        results = pendingAvailableDevices
+        pendingAvailableDevices = null
       } else {
         results = await window.electronAPI.devices.getAvailable()
       }

@@ -706,6 +706,7 @@ describe('Devices Store', () => {
 
       const store = useDevicesStore()
       await store.computerDevices()
+      await store.getAvailableDevices()
 
       expect(window.electronAPI.devices.getAvailable).toHaveBeenCalledTimes(1)
       expect(store.devices).toHaveLength(2)
