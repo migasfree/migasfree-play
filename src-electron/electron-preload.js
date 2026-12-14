@@ -36,8 +36,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
     return () => ipcRenderer.removeListener('app:update-available', listener)
   },
   relaunchApp: () => ipcRenderer.send('app:relaunch'),
-  startUpdatePolling: () => ipcRenderer.send('app:start-update-polling'),
-  stopUpdatePolling: () => ipcRenderer.send('app:stop-update-polling'),
 
   // Domain APIs
   packages: {

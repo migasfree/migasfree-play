@@ -22,7 +22,6 @@ import {
   mkdirSync,
   statSync,
   existsSync,
-  writeFileSync,
   promises as fsPromises,
 } from 'node:fs'
 
@@ -680,14 +679,6 @@ if (!gotTheLock) {
       clearInterval(updateBackgroundInterval)
       updateBackgroundInterval = null
     }
-    if (updatePollingInterval) {
-      clearInterval(updatePollingInterval)
-      updatePollingInterval = null
-    }
-    if (updateTimeout) {
-      clearTimeout(updateTimeout)
-      updateTimeout = null
-    }
     for (const proc of runningProcesses.values()) {
       clearTimeout(proc.timeoutId)
       if (proc.status === 'running' && proc.subprocess) {
@@ -701,34 +692,19 @@ if (!gotTheLock) {
 let autoUpdateInitialized = false
 let updateNotified = false
 let updateBackgroundInterval = null
-let updatePollingInterval = null
-let updateTimeout = null
 let lastMtime = 0
 
 /**
- * Setup a watcher on the application executable or ASAR bundle.
- * If the package manager updates the app in background, we notify the Renderer
- * to show a "Restart Required" prompt.
+ * Setup a lightweight poller on the application executable or ASAR bundle.
+ * If the package manager updates the app in the background, we notify the
+ * Renderer to show a "Restart Required" prompt.
  */
 function setupAutoUpdateIPC() {
-  if (autoUpdateInitialized) return
+  if (autoUpdateInitialized || process.env.DEV) return
   autoUpdateInitialized = true
 
-  let appPath = app.getAppPath()
+  const appPath = app.getAppPath()
 
-  // In development, watch a dummy file
-  if (process.env.DEV) {
-    appPath = path.join(os.tmpdir(), 'migasfree-play-update.dummy')
-    if (!existsSync(appPath)) {
-      try {
-        writeFileSync(appPath, 'dummy content')
-      } catch (e) {
-        console.error(`[AutoUpdate] Error creating dummy file: ${e.message}`)
-      }
-    }
-  }
-
-  // Initialize lastMtime immediately at startup
   try {
     if (existsSync(appPath)) {
       lastMtime = statSync(appPath).mtimeMs
@@ -748,6 +724,8 @@ function setupAutoUpdateIPC() {
         const currentMtime = statSync(appPath).mtimeMs
         if (lastMtime > 0 && currentMtime > lastMtime) {
           updateNotified = true
+          clearInterval(updateBackgroundInterval)
+          updateBackgroundInterval = null
           console.log(
             `[AutoUpdate] Detected background update at ${appPath}. Notifying UI...`,
           )
@@ -762,51 +740,5 @@ function setupAutoUpdateIPC() {
     }
   }
 
-  // Start low-frequency continuous background polling (every 10 seconds)
   updateBackgroundInterval = setInterval(pollFile, 10000)
-
-  ipcMain.on('app:start-update-polling', () => {
-    if (updateNotified) return
-    console.log('[AutoUpdate] Starting high-frequency FS polling...')
-
-    // Reset tail timeout if it was cooling down
-    if (updateTimeout) {
-      clearTimeout(updateTimeout)
-      updateTimeout = null
-    }
-
-    try {
-      if (existsSync(appPath)) lastMtime = statSync(appPath).mtimeMs
-    } catch {
-      // Ignore if file is briefly missing during update
-    }
-
-    // Ensure we don't spawn multiple intervals
-    if (!updatePollingInterval) {
-      updatePollingInterval = setInterval(pollFile, 2000)
-    }
-  })
-
-  ipcMain.on('app:stop-update-polling', () => {
-    console.log(
-      '[AutoUpdate] Stopping high-frequency FS polling in 60 seconds (cooldown tail)...',
-    )
-
-    if (updateTimeout) {
-      clearTimeout(updateTimeout)
-      updateTimeout = null
-    }
-
-    // Keep surveying for a minute after the task finished to catch the pkg manager trailing moves
-    updateTimeout = setTimeout(() => {
-      if (updatePollingInterval) {
-        console.log(
-          '[AutoUpdate] High-frequency FS polling officially stopped.',
-        )
-        clearInterval(updatePollingInterval)
-        updatePollingInterval = null
-      }
-      updateTimeout = null
-    }, 60000)
-  })
 }

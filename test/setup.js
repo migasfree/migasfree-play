@@ -25,8 +25,6 @@ global.window.electronAPI = {
   // Auto Update
   onUpdateAvailable: vi.fn().mockReturnValue(() => {}),
   relaunchApp: vi.fn(),
-  startUpdatePolling: vi.fn(),
-  stopUpdatePolling: vi.fn(),
 
   // Command Execution
   spawnCommand: vi.fn(),

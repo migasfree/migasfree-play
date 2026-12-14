@@ -229,7 +229,6 @@ const { isRunningCommand } = storeToRefs(executionsStore)
 const updateAvailable = ref(false)
 const showUpdateDialog = ref(false)
 let removeUpdateListener = null
-let stopUpdatePollingWatch = null
 
 const isBusy = computed(() => isRunningCommand.value || isLoading.value)
 
@@ -314,19 +313,6 @@ onMounted(async () => {
       updateAvailable.value = true
       checkUpdateAndShow()
     })
-
-    // Bind polling lifecycle to the execution runs
-    stopUpdatePollingWatch = watch(
-      isRunningCommand,
-      (running) => {
-        if (running) {
-          window.electronAPI.startUpdatePolling()
-        } else {
-          window.electronAPI.stopUpdatePolling()
-        }
-      },
-      { immediate: true }, // trigger immediately to check initial state
-    )
   }
 
   await programStore.init()
@@ -337,10 +323,6 @@ onUnmounted(() => {
   if (typeof removeUpdateListener === 'function') {
     removeUpdateListener()
     removeUpdateListener = null
-  }
-  if (typeof stopUpdatePollingWatch === 'function') {
-    stopUpdatePollingWatch()
-    stopUpdatePollingWatch = null
   }
 })
 </script>
