@@ -6,7 +6,7 @@
     :size="size"
     :dense="dense"
     :round="round"
-    :disabled="disabled"
+    :disable="disabled"
     :aria-label="tooltip"
     @click.stop="copy"
   >

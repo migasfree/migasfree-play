@@ -14,7 +14,7 @@
             class="q-mr-md sync-btn-primary"
             color="primary"
             :loading="isRunningCommand"
-            :disabled="isRunningCommand"
+            :disable="isRunningCommand"
             :aria-label="$gettext('Synchronize Computer')"
             @click="synchronize"
           >

@@ -80,7 +80,7 @@
             :icon="appIcon('install')"
             class="action-hover"
             :loading="isRunningCommand"
-            :disabled="isRunningCommand"
+            :disable="isRunningCommand"
             :aria-label="$gettext('Install App')"
             @click="installApp(props.name, props.packages)"
           >
@@ -98,7 +98,7 @@
             :icon="appIcon('uninstall')"
             class="action-hover"
             :loading="isRunningCommand"
-            :disabled="isRunningCommand"
+            :disable="isRunningCommand"
             :aria-label="$gettext('Uninstall App')"
             @click="removeApp(props.name, props.packages)"
           >

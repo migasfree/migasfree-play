@@ -115,7 +115,7 @@
                     :icon="appIcon('uninstall')"
                     class="action-hover"
                     :loading="isRunningCommand"
-                    :disabled="isRunningCommand"
+                    :disable="isRunningCommand"
                     :aria-label="$gettext('Uninstall logical device')"
                     @click="removeDevice(item)"
                   >
@@ -131,7 +131,7 @@
                     :icon="appIcon('install')"
                     class="action-hover"
                     :loading="isRunningCommand"
-                    :disabled="isRunningCommand"
+                    :disable="isRunningCommand"
                     :aria-label="$gettext('Install logical device')"
                     @click="installDevice(item)"
                   >

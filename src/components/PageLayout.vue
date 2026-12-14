@@ -28,7 +28,7 @@
         flat
         color="primary"
         :loading="props.loading"
-        :disabled="props.loading"
+        :disable="props.loading"
         :aria-label="$gettext('Update')"
         @click="$emit('sync')"
       >

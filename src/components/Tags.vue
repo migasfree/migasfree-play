@@ -79,7 +79,7 @@
             class="action-hover q-px-md"
             icon="mdi-comment-processing"
             :loading="isRunningCommand"
-            :disabled="isRunningCommand"
+            :disable="isRunningCommand"
             :label="$gettext('Communicate')"
             @click="communicate"
           >
@@ -94,7 +94,7 @@
             class="action-hover q-px-md"
             icon="mdi-cog-transfer"
             :loading="isRunningCommand"
-            :disabled="isRunningCommand"
+            :disable="isRunningCommand"
             :label="$gettext('Set Tags')"
             @click="setTags"
           >
