@@ -13,7 +13,6 @@
 
 <script setup>
 import { useGettext } from 'vue3-gettext'
-import { date } from 'quasar'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
 import 'dayjs/locale/es'
@@ -55,19 +54,15 @@ const parseTimestamp = (raw) => {
 
 const showDate = (raw) => {
   const ts = parseTimestamp(raw)
-  return Number.isNaN(ts) ? '' : date.formatDate(ts, 'YYYY-MM-DD HH:mm:ss')
+  return Number.isNaN(ts) ? '' : dayjs(ts).format('YYYY-MM-DD HH:mm:ss')
 }
 
 const diffForHumans = (raw) => {
   const ts = parseTimestamp(raw)
   if (Number.isNaN(ts)) return ''
 
-  const locale = (gettext.current || 'es').split('_')[0]
-  if (locale) {
-    dayjs.locale(locale)
-  }
-
-  return dayjs(ts).fromNow()
+  const locale = (gettext.current || 'es').split('_')[0] || 'es'
+  return dayjs(ts).locale(locale).fromNow()
 }
 </script>
 
