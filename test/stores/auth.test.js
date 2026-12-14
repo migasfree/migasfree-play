@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import { useAuthStore } from 'src/stores/auth'
+import { useServerStore } from 'src/stores/server'
 
 import { api } from 'boot/axios'
 
@@ -20,6 +21,9 @@ vi.mock('boot/gettext', () => ({
 vi.mock('config/app.conf', () => ({
   tokenAuth: { url: '/token-auth/' },
   checkTokenApi: { url: '/rest-auth/user/' },
+  publicApi: { prefix: '/api/v1/public', serverInfo: '/server/info/' },
+  tokenApi: { prefix: '/api/v1/token' },
+  minimumClientVersion: '4.20',
 }))
 
 vi.mock('src/stores/envConfig', async () => ({
@@ -67,10 +71,12 @@ describe('Auth Store', () => {
     })
   })
 
-  describe('setServerInfo()', () => {
-    it('stores protocol and host for token operations', async () => {
+  describe('serverStore integration', () => {
+    it('reads baseDomain from serverStore for token operations', async () => {
+      const serverStore = useServerStore()
+      serverStore.protocol = 'https'
+      serverStore.host = 'api.example.com'
       const store = useAuthStore()
-      store.setServerInfo('https', 'api.example.com')
 
       window.electronAPI.token.request.mockResolvedValue({ token: 'abc' })
 
@@ -86,8 +92,10 @@ describe('Auth Store', () => {
     it('fetches new token from server and saves it', async () => {
       window.electronAPI.token.request.mockResolvedValue({ token: 'new-token' })
 
+      const serverStore = useServerStore()
+      serverStore.protocol = 'https'
+      serverStore.host = 'api.example.com'
       const store = useAuthStore()
-      store.setServerInfo('https', 'api.example.com')
       const newToken = await store.requestToken()
       await store.saveToken(newToken)
 
@@ -119,7 +127,6 @@ describe('Auth Store', () => {
       const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
       const store = useAuthStore()
-      store.setServerInfo('https', 'api.example.com')
       const result = await store.requestToken()
 
       expect(result).toEqual({ error: 'invalid_credentials' })
@@ -159,8 +166,10 @@ describe('Auth Store', () => {
     it('returns success when token is valid', async () => {
       api.get.mockResolvedValue({})
 
+      const serverStore = useServerStore()
+      serverStore.protocol = 'https'
+      serverStore.host = 'api.example.com'
       const store = useAuthStore()
-      store.setServerInfo('https', 'api.example.com')
       store.setToken('valid-token')
 
       const result = await store.checkToken()
@@ -173,7 +182,6 @@ describe('Auth Store', () => {
       api.get.mockRejectedValue({ message: 'Network Error' })
 
       const store = useAuthStore()
-      store.setServerInfo('https', 'api.example.com')
 
       const result = await store.checkToken()
 
@@ -184,7 +192,6 @@ describe('Auth Store', () => {
       api.get.mockRejectedValue({ response: { status: 403 } })
 
       const store = useAuthStore()
-      store.setServerInfo('https', 'api.example.com')
       store.setToken('old-token')
 
       await store.checkToken()
@@ -198,7 +205,6 @@ describe('Auth Store', () => {
       api.get.mockRejectedValue({ response: { status: 401 } })
 
       const store = useAuthStore()
-      store.setServerInfo('https', 'api.example.com')
       store.setToken('expired-token')
 
       const result = await store.checkToken()

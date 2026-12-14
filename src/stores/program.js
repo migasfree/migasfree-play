@@ -66,10 +66,8 @@ export const useProgramStore = defineStore('program', () => {
     await serverStore.apiProtocol()
     await serverStore.clientManageDevices()
     await serverStore.serverHost()
-    serverStore.setInitialUrl()
 
     // Authentication Setup
-    authStore.setServerInfo(serverStore.protocol, serverStore.host)
     setStatus(gettext.$gettext('Server'))
 
     await Promise.all([

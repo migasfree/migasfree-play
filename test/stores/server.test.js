@@ -142,17 +142,14 @@ describe('Server Store', () => {
   describe('serverInfo()', () => {
     it('fetches server version and organization', async () => {
       const store = useServerStore()
-      store.setInitialUrl() // Will use empty values, but we mock the API
 
       // This still uses Axios because it hits the external public API
       api.get.mockResolvedValue({
         data: { version: '5.5', organization: 'TestOrg' },
       })
 
-      // Set up initialUrl for the test
       store.protocol = 'https'
       store.host = 'api.example.com'
-      store.setInitialUrl()
 
       await store.serverInfo()
 
@@ -164,7 +161,6 @@ describe('Server Store', () => {
       const store = useServerStore()
       store.protocol = 'https'
       store.host = 'api.example.com'
-      store.setInitialUrl()
 
       api.get.mockRejectedValue({ response: { status: 405 } })
       api.post.mockResolvedValue({
@@ -206,13 +202,11 @@ describe('Server Store', () => {
     })
   })
 
-  describe('setInitialUrl()', () => {
-    it('builds URLs from protocol and host', () => {
+  describe('initialUrl computed', () => {
+    it('reactively builds URLs from protocol and host', () => {
       const store = useServerStore()
       store.protocol = 'https'
       store.host = 'api.example.com'
-
-      store.setInitialUrl()
 
       expect(store.initialUrl.baseDomain).toBe('https://api.example.com')
       expect(store.initialUrl.public).toBe(

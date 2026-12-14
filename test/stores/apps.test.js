@@ -19,7 +19,9 @@ vi.mock('boot/axios', () => ({
 }))
 
 vi.mock('config/app.conf', () => ({
-  tokenApi: { apps: '/apps/' },
+  publicApi: { prefix: '/api/v1/public' },
+  tokenApi: { prefix: '/api/v1/token', apps: '/apps/' },
+  minimumClientVersion: '4.20',
 }))
 
 vi.mock('src/stores/computer', async () => {
@@ -147,7 +149,8 @@ describe('Apps Store', () => {
     computer.project.value = 'migasfree'
 
     const server = useServerStore()
-    server.initialUrl.baseDomain = ''
+    server.protocol = ''
+    server.host = ''
   })
 
   it('loadApps() fetches and processes apps correctly', async () => {
@@ -281,7 +284,8 @@ describe('Apps Store', () => {
   it('resolves relative app icon URLs against server baseDomain while preserving absolute URLs', async () => {
     const store = useAppsStore()
     const serverStore = useServerStore()
-    serverStore.initialUrl.baseDomain = 'https://migasfree.example.com'
+    serverStore.protocol = 'https'
+    serverStore.host = 'migasfree.example.com'
 
     window.electronAPI.apps.getAvailable.mockResolvedValue([
       {
@@ -393,8 +397,8 @@ describe('Apps Store', () => {
     const store = useAppsStore()
     const serverStore = useServerStore()
     serverStore.clientVersion = '4.20'
-    serverStore.initialUrl.token = 'https://api.example.com/api/v1/token'
-    serverStore.initialUrl.baseDomain = 'https://api.example.com'
+    serverStore.protocol = 'https'
+    serverStore.host = 'api.example.com'
 
     api.get.mockResolvedValue({
       data: {

@@ -11,6 +11,7 @@ import { tokenAuth, checkTokenApi } from 'config/app.conf'
 
 export const useAuthStore = defineStore('auth', () => {
   const uiStore = useUiStore()
+  const serverStore = useServerStore()
 
   const token = ref('')
   const isTokenChecked = ref(false)
@@ -20,15 +21,6 @@ export const useAuthStore = defineStore('auth', () => {
 
   const userIsPrivileged = computed(() => user.value.isPrivileged)
 
-  // These will be set by serverStore after initialization
-  let _protocol = ''
-  let _host = ''
-
-  const setServerInfo = (protocol, host) => {
-    _protocol = protocol
-    _host = host
-  }
-
   const readToken = async () => {
     const data = await window.electronAPI.token.read()
     return data || null
@@ -37,7 +29,7 @@ export const useAuthStore = defineStore('auth', () => {
   const requestToken = async () => {
     try {
       const data = await window.electronAPI.token.request(
-        `${_protocol}://${_host}${tokenAuth.url}`,
+        `${serverStore.initialUrl.baseDomain}${tokenAuth.url}`,
       )
       return data?.token || null
     } catch (error) {
@@ -77,9 +69,12 @@ export const useAuthStore = defineStore('auth', () => {
 
   const checkToken = async () => {
     try {
-      await api.get(`${_protocol}://${_host}${checkTokenApi.url}`, {
-        headers: { Authorization: token.value },
-      })
+      await api.get(
+        `${serverStore.initialUrl.baseDomain}${checkTokenApi.url}`,
+        {
+          headers: { Authorization: token.value },
+        },
+      )
 
       setTokenChecked(true)
       return { success: true }
@@ -99,7 +94,6 @@ export const useAuthStore = defineStore('auth', () => {
 
   const checkUser = async ({ username, password }) => {
     try {
-      const serverStore = useServerStore()
       const data = await window.electronAPI.user.check(
         username,
         password,
@@ -130,7 +124,6 @@ export const useAuthStore = defineStore('auth', () => {
     isTokenChecked,
     user,
     userIsPrivileged,
-    setServerInfo,
     readToken,
     requestToken,
     saveToken,

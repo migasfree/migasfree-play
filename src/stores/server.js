@@ -14,10 +14,14 @@ export const useServerStore = defineStore('server', () => {
 
   const protocol = ref('')
   const host = ref('')
-  const initialUrl = ref({
-    baseDomain: '',
-    public: '',
-    token: '',
+  const initialUrl = computed(() => {
+    const baseDomain =
+      protocol.value && host.value ? `${protocol.value}://${host.value}` : ''
+    return {
+      baseDomain,
+      public: `${baseDomain}${publicApi.prefix}`,
+      token: `${baseDomain}${tokenApi.prefix}`,
+    }
   })
   const clientVersion = ref('0')
   const serverVersion = ref('0')
@@ -113,12 +117,6 @@ export const useServerStore = defineStore('server', () => {
     }
   }
 
-  const setInitialUrl = () => {
-    initialUrl.value.baseDomain = `${protocol.value}://${host.value}`
-    initialUrl.value.public = `${initialUrl.value.baseDomain}${publicApi.prefix}`
-    initialUrl.value.token = `${initialUrl.value.baseDomain}${tokenApi.prefix}`
-  }
-
   const isLegacyClient = computed(() => clientVersion.value.startsWith('4.'))
   const isLegacyServer = computed(() => serverVersion.value.startsWith('4.'))
 
@@ -139,6 +137,5 @@ export const useServerStore = defineStore('server', () => {
     apiProtocol,
     clientManageDevices,
     serverHost,
-    setInitialUrl,
   }
 })
