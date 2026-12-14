@@ -121,7 +121,7 @@
           </div>
 
           <!-- Hardware -->
-          <div v-if="'product' in data" class="col-12 col-sm-6">
+          <div v-if="data && 'product' in data" class="col-12 col-sm-6">
             <q-card unelevated class="glass-card card-stretch">
               <q-card-section class="q-pa-md">
                 <h2 class="text-overline text-primary q-mb-sm section-header">
@@ -151,7 +151,7 @@
           </div>
 
           <!-- Network -->
-          <div v-if="'mac_address' in data" class="col-12 col-sm-6">
+          <div v-if="data && 'mac_address' in data" class="col-12 col-sm-6">
             <q-card unelevated class="glass-card card-stretch">
               <q-card-section class="q-pa-md">
                 <h2 class="text-overline text-primary q-mb-sm section-header">
@@ -640,10 +640,12 @@ const attributesText = computed(() => {
   return JSON.stringify(filteredAttributes.value, null, 2)
 })
 
-const host = serverStore.host
-const serverVersion = serverStore.serverVersion
-const organization = serverStore.organization
-const client = serverStore.clientVersion
+const {
+  host,
+  serverVersion,
+  organization,
+  clientVersion: client,
+} = storeToRefs(serverStore)
 
 const bytesToGigas = (value) => {
   return (value / 1024 / 1024 / 1024).toFixed(1)
@@ -658,15 +660,17 @@ const filteredInventory = computed(() => {
 })
 
 const syncEndDate = computed(() =>
-  'sync_end_date' in data.value ? data.value.sync_end_date : '',
+  data.value && 'sync_end_date' in data.value ? data.value.sync_end_date : '',
 )
 
 const computerRam = computed(() =>
-  'ram' in data.value ? `${bytesToGigas(data.value.ram)} GB RAM` : '',
+  data.value && 'ram' in data.value
+    ? `${bytesToGigas(data.value.ram)} GB RAM`
+    : '',
 )
 
 const computerStorage = computed(() => {
-  const { storage, disks } = data.value
+  const { storage, disks } = data.value || {}
 
   return storage
     ? `${bytesToGigas(storage)} GB (${disks} ${$gettext('disks')})`
@@ -674,7 +678,7 @@ const computerStorage = computed(() => {
 })
 
 const computerMac = computed(() => {
-  if (!data.value.mac_address) return ''
+  if (!data.value?.mac_address) return ''
 
   return data.value.mac_address
     .match(/.{1,12}/g)
@@ -683,7 +687,7 @@ const computerMac = computed(() => {
 })
 
 const networkLabel = computed(() => {
-  const ipAddr = ip.value || data.value.ip_address || ''
+  const ipAddr = ip.value || data.value?.ip_address || ''
   const m = mask.value || ''
   const n = network.value || ''
 
@@ -696,19 +700,19 @@ const networkLabel = computed(() => {
 
 const computerId = computed(() => `CID-${cid.value ?? '?'}`)
 
-const productIcon = computed(() => getProductIcon(data.value.product_system))
+const productIcon = computed(() => getProductIcon(data.value?.product_system))
 
-const cpuIcon = computed(() => getCpuIcon(data.value.architecture))
+const cpuIcon = computed(() => getCpuIcon(data.value?.architecture))
 
-const statusIcon = computed(() => elementIcon(data.value.status))
+const statusIcon = computed(() => elementIcon(data.value?.status))
 
-const statusText = computed(() => computerStatus(data.value.status))
+const statusText = computed(() => computerStatus(data.value?.status))
 
 const qrCode = computed(() =>
   JSON.stringify({
     model: 'computer',
     id: cid.value,
-    server: serverStore.host,
+    server: host.value,
   }),
 )
 
@@ -717,7 +721,7 @@ const printLabel = () => {
 }
 
 const sortArray = (array) => {
-  return [...array].sort((a, b) => a - b)
+  return [...array].sort((a, b) => String(a).localeCompare(String(b)))
 }
 
 const inventoryText = computed(() => {

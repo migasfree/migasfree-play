@@ -64,4 +64,15 @@ describe('InfoItem Component', () => {
 
     expect(wrapper.find('.q-item').exists()).toBe(true)
   })
+
+  it('renders append slot when provided', () => {
+    const wrapper = mount(InfoItem, {
+      global: { stubs: QuasarStubs },
+      props: { icon: 'mdi-alert', label: 'CID-0' },
+      slots: { append: '<span class="unregistered-badge">Unregistered</span>' },
+    })
+
+    expect(wrapper.find('.unregistered-badge').exists()).toBe(true)
+    expect(wrapper.find('.unregistered-badge').text()).toBe('Unregistered')
+  })
 })

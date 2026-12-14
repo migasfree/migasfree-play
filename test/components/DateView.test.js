@@ -83,4 +83,18 @@ describe('DateView Component', () => {
     // We stub q-tooltip so we can check its content
     expect(wrapper.find('.q-tooltip').text()).toContain('Created at')
   })
+
+  it('formats numeric millisecond timestamp strings without Invalid Date', () => {
+    const msTimestamp = '1700000000000'
+    const wrapper = mount(DateView, {
+      props: {
+        value: msTimestamp,
+      },
+      ...globalConfig,
+    })
+
+    const expected = date.formatDate(Number(msTimestamp), 'YYYY-MM-DD HH:mm:ss')
+    expect(wrapper.text()).toContain(expected)
+    expect(wrapper.text()).not.toContain('Invalid Date')
+  })
 })

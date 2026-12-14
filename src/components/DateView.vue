@@ -27,7 +27,7 @@ dayjs.extend(relativeTime)
 
 defineProps({
   value: {
-    type: [String],
+    type: [String, Number],
     required: false,
     default: null,
   },
@@ -43,19 +43,31 @@ defineProps({
   },
 })
 
-const { current } = useGettext()
+const gettext = useGettext()
 
-const showDate = (isoString) => {
-  return date.formatDate(Date.parse(isoString), 'YYYY-MM-DD HH:mm:ss')
+const parseTimestamp = (raw) => {
+  if (typeof raw === 'number') return raw
+  if (typeof raw === 'string' && /^\d+$/.test(raw.trim())) {
+    return Number(raw.trim())
+  }
+  return Date.parse(raw)
 }
 
-const diffForHumans = (isoString) => {
-  const locale = (current || 'es').split('_')[0]
+const showDate = (raw) => {
+  const ts = parseTimestamp(raw)
+  return Number.isNaN(ts) ? '' : date.formatDate(ts, 'YYYY-MM-DD HH:mm:ss')
+}
+
+const diffForHumans = (raw) => {
+  const ts = parseTimestamp(raw)
+  if (Number.isNaN(ts)) return ''
+
+  const locale = (gettext.current || 'es').split('_')[0]
   if (locale) {
     dayjs.locale(locale)
   }
 
-  return dayjs(isoString).fromNow()
+  return dayjs(ts).fromNow()
 }
 </script>
 

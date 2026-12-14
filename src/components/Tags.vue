@@ -1,5 +1,5 @@
 <template>
-  <FilterCard v-if="options.length > 0 || tags.length > 0">
+  <FilterCard v-if="allOptions.length > 0 || tags.length > 0">
     <div class="row q-col-gutter-md items-center">
       <!-- Tags Selection -->
       <div class="col-12">
