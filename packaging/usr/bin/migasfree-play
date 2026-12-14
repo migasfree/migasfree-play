@@ -162,16 +162,19 @@ fi
 
 _WAIT_IP="
 from time import sleep
-from migasfree_client.network import get_gateway
+try:
+    from migasfree_client.network import get_gateway as _check_net
+except ImportError:
+    from migasfree_client.network import get_ifname as _check_net
 
 
 def has_ip_address():
     cont = 120  # seconds
-    while (get_gateway() is None or get_gateway() == '') and cont > 0:
+    while not _check_net() and cont > 0:
         sleep(1)
         cont -= 1
 
-    return get_gateway() != '' and get_gateway() is not None
+    return bool(_check_net())
 
 
 print(has_ip_address())
