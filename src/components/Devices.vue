@@ -9,7 +9,7 @@
         :key="item.id"
         :name="name(item)"
         :alternative-name="alternativeName(item)"
-        :connection="item.connection.name"
+        :connection="item.connection?.name || ''"
         :description="description(item.data)"
         :ip="ipAddress(item.data)"
         :logical="item.logical"
@@ -46,20 +46,23 @@ const { paginatedItems, pageChanged, currentPage } =
   usePagination(filteredDevices)
 
 const name = (item) => {
-  return item.data?.NAME || `${item.model.manufacturer.name} ${item.model.name}`
+  return (
+    item.data?.NAME ||
+    `${item.model?.manufacturer?.name || ''} ${item.model?.name || ''}`.trim()
+  )
 }
 
 const alternativeName = (item) => {
-  return 'NAME' in item.data
-    ? `${item.model.manufacturer.name} ${item.model.name}`
+  return item.data && 'NAME' in item.data
+    ? `${item.model?.manufacturer?.name || ''} ${item.model?.name || ''}`.trim()
     : ''
 }
 
 const ipAddress = (value) => {
-  return value.IP || ''
+  return value?.IP || ''
 }
 
 const description = (value) => {
-  return value.LOCATION || ''
+  return value?.LOCATION || ''
 }
 </script>

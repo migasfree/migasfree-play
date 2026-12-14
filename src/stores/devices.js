@@ -38,10 +38,10 @@ export const useDevicesStore = defineStore('devices', () => {
     return payload ? request(url, payload, config) : request(url, config)
   }
 
-  const addDeviceIfMissing = async (item, type) => {
+  const addDeviceIfMissing = async (item, type, availableCache = null) => {
     if (!devices.value.some((d) => d.id === item.device.id)) {
       try {
-        const data = await getDeviceData(item.device.id)
+        const data = await getDeviceData(item.device.id, availableCache)
         data['x-type'] = type
         devices.value.push(data)
       } catch (err) {
@@ -67,6 +67,9 @@ export const useDevicesStore = defineStore('devices', () => {
         data = await window.electronAPI.devices.getAssigned()
       }
 
+      // Fetch available devices once on v5 to avoid N+1 CLI spawns
+      let availableCache = null
+
       // Safe normalization for v4 and v5 structures
       if (data && Array.isArray(data.logical)) {
         // v5 server structure (via CLI or Safe API)
@@ -81,6 +84,7 @@ export const useDevicesStore = defineStore('devices', () => {
             available = response.data.results
           } else {
             available = await window.electronAPI.devices.getAvailable()
+            availableCache = available
           }
           for (const outer of data.logical) {
             if (outer && typeof outer === 'object') {
@@ -103,8 +107,11 @@ export const useDevicesStore = defineStore('devices', () => {
               }
             }
           }
-        } catch {
-          // Fail-safe fallback if getAvailable fails or is not ready yet
+        } catch (err) {
+          console.error(
+            '[devices] Failed to resolve available devices for logical list:',
+            err,
+          )
         }
         defaultLogicalDevice.value =
           data.default !== undefined ? data.default : 0
@@ -118,15 +125,24 @@ export const useDevicesStore = defineStore('devices', () => {
         inflictedLogicalDevices.value = data?.inflicted_logical_devices || []
       }
 
+      if (
+        !isLegacyClient.value &&
+        !availableCache &&
+        (assignedLogicalDevices.value.length > 0 ||
+          inflictedLogicalDevices.value.length > 0)
+      ) {
+        availableCache = await window.electronAPI.devices.getAvailable()
+      }
+
       // Process sequentially to avoid race conditions with duplicate checks
       for (const item of assignedLogicalDevices.value) {
         if (item.device && item.device.id) {
-          await addDeviceIfMissing(item, 'assigned')
+          await addDeviceIfMissing(item, 'assigned', availableCache)
         }
       }
       for (const item of inflictedLogicalDevices.value) {
         if (item.device && item.device.id) {
-          await addDeviceIfMissing(item, 'inflicted')
+          await addDeviceIfMissing(item, 'inflicted', availableCache)
         }
       }
       hasLoaded.value = true
@@ -197,7 +213,7 @@ export const useDevicesStore = defineStore('devices', () => {
     }
   }
 
-  const getDeviceData = async (id) => {
+  const getDeviceData = async (id, availableCache = null) => {
     try {
       let itemData
       if (isLegacyClient.value) {
@@ -207,8 +223,9 @@ export const useDevicesStore = defineStore('devices', () => {
         )
         itemData = response.data
       } else {
-        const allAvailable = await window.electronAPI.devices.getAvailable()
-        itemData = allAvailable.find((d) => d.id === id)
+        const allAvailable =
+          availableCache || (await window.electronAPI.devices.getAvailable())
+        itemData = (allAvailable || []).find((d) => d.id === id)
         if (!itemData) throw new Error(gettext.$gettext('Device not found'))
       }
 
@@ -314,22 +331,24 @@ export const useDevicesStore = defineStore('devices', () => {
           { attributes },
         )
 
-        if (data.id) {
+        if (data?.id) {
           updateLogicalDeviceProperty(
-            data.device.id,
+            data.device?.id,
             id,
             'attributes',
             data.attributes,
           )
-          if (element) element.disabled = false
         }
       } else {
         const isAssigning = attributes.includes(computerStore.attribute)
         await window.electronAPI.devices.assign(id, isAssigning)
-        if (element) element.disabled = false
       }
+      return true
     } catch (error) {
       uiStore.notifyError(error)
+      return false
+    } finally {
+      if (element) element.disabled = false
     }
   }
 
@@ -339,7 +358,17 @@ export const useDevicesStore = defineStore('devices', () => {
     const needAssigned = onlyAssignedDevices.value
 
     filteredDevices.value = devices.value.filter((device) => {
-      if (needAssigned && device['x-type'] !== 'assigned') return false
+      if (needAssigned) {
+        const hasAssignedLogical =
+          Array.isArray(device.logical) &&
+          device.logical.some(
+            (l) => l['x-type'] === 'assigned' || l['x-type'] === 'inflicted',
+          )
+        const isDeviceAssigned =
+          device['x-type'] === 'assigned' || device['x-type'] === 'inflicted'
+
+        if (!hasAssignedLogical && !isDeviceAssigned) return false
+      }
 
       if (needSearch) {
         const modelName = device.model?.name?.toLowerCase()
@@ -393,12 +422,23 @@ export const useDevicesStore = defineStore('devices', () => {
     value,
   ) => {
     const device = devices.value.find((d) => d.id === deviceId)
-    if (!device) return
+    if (!device || !Array.isArray(device.logical)) return
 
     const logical = device.logical.find((l) => l.id === logicalId)
     if (!logical) return
 
     logical[property] = value
+
+    if (property === 'x-type') {
+      if (device.logical.some((l) => l['x-type'] === 'assigned')) {
+        device['x-type'] = 'assigned'
+      } else if (device.logical.some((l) => l['x-type'] === 'inflicted')) {
+        device['x-type'] = 'inflicted'
+      } else {
+        device['x-type'] = 'available'
+      }
+      filterDevices()
+    }
   }
 
   const addAssignedDevice = (value) => {

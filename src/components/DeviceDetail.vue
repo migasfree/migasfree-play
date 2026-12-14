@@ -189,8 +189,8 @@ const visibleLogicalDevices = computed(() => {
 
 const capabilityName = (item) => {
   return isLegacyServer.value
-    ? item.alternative_feature_name || item.feature.name
-    : item.alternative_capability_name || item.capability.name
+    ? item.alternative_feature_name || item.feature?.name || ''
+    : item.alternative_capability_name || item.capability?.name || ''
 }
 
 const isAssigned = (item) => {
@@ -209,38 +209,44 @@ const isPredetermined = (item) => {
   return item['x-is-default'] === true
 }
 
-const installDevice = (item) => {
+const installDevice = async (item) => {
+  const rawAttributes = item.attributes || []
   const attributes = isLegacyServer.value
-    ? [...item.attributes]
-    : item.attributes.map((attr) => attr.id)
+    ? [...rawAttributes]
+    : rawAttributes.map((attr) => attr.id)
 
   if (!attributes.includes(computerStore.attribute)) {
     attributes.push(computerStore.attribute)
   }
-  devicesStore.changeDeviceAttributes({
+  const ok = await devicesStore.changeDeviceAttributes({
     id: item.id,
     attributes,
   })
-  devicesStore.addAssignedDevice({
-    id: item.id,
-    device: item.device.id,
-  })
+  if (ok && item.device?.id) {
+    devicesStore.addAssignedDevice({
+      id: item.id,
+      device: item.device.id,
+    })
+  }
 }
 
-const removeDevice = (item) => {
+const removeDevice = async (item) => {
+  const rawAttributes = item.attributes || []
   let attributes = isLegacyServer.value
-    ? [...item.attributes]
-    : item.attributes.map((attr) => attr.id)
+    ? [...rawAttributes]
+    : rawAttributes.map((attr) => attr.id)
 
   attributes = attributes.filter((x) => x !== computerStore.attribute)
-  devicesStore.changeDeviceAttributes({
+  const ok = await devicesStore.changeDeviceAttributes({
     id: item.id,
     attributes,
   })
-  devicesStore.removeAssignedDevice({
-    id: item.id,
-    device: item.device.id,
-  })
+  if (ok && item.device?.id) {
+    devicesStore.removeAssignedDevice({
+      id: item.id,
+      device: item.device.id,
+    })
+  }
 }
 </script>
 

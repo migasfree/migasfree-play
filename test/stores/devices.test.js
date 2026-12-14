@@ -679,11 +679,69 @@ describe('Devices Store', () => {
 
       const store = useDevicesStore()
 
-      // Should not throw
-      await store.changeDeviceAttributes({
+      // Should not throw and should restore element.disabled in finally
+      const mockElement = { disabled: true }
+      const ok = await store.changeDeviceAttributes({
         id: 10,
         attributes: [],
+        element: mockElement,
       })
+
+      expect(ok).toBe(false)
+      expect(mockElement.disabled).toBe(false)
+    })
+
+    it('avoids N+1 getAvailable IPC calls for multiple v5 assigned devices', async () => {
+      window.electronAPI.devices.getAssigned.mockResolvedValue({
+        default: 10,
+        logical: [
+          { DevA: { id: 10, name: 'Printer A' } },
+          { DevB: { id: 20, name: 'Printer B' } },
+        ],
+      })
+      window.electronAPI.devices.getAvailable.mockResolvedValue([
+        { id: 101, name: 'Printer A', data: { NAME: 'A' } },
+        { id: 102, name: 'Printer B', data: { NAME: 'B' } },
+      ])
+
+      const store = useDevicesStore()
+      await store.computerDevices()
+
+      expect(window.electronAPI.devices.getAvailable).toHaveBeenCalledTimes(1)
+      expect(store.devices).toHaveLength(2)
+    })
+
+    it('updates device x-type and onlyAssignedDevices filter on add/removeAssignedDevice', async () => {
+      const { useFiltersStore } = await import('src/stores/filters')
+      const filtersStore = useFiltersStore()
+      filtersStore.onlyAssignedDevices.value = true
+
+      const store = useDevicesStore()
+      store.devices = [
+        {
+          id: 50,
+          'x-type': 'available',
+          logical: [{ id: 501, 'x-type': 'available' }],
+        },
+        {
+          id: 51,
+          'x-type': 'available',
+          // missing logical array should not throw
+        },
+      ]
+
+      store.addAssignedDevice({ device: 50, id: 501 })
+      expect(store.devices[0]['x-type']).toBe('assigned')
+      expect(store.filteredDevices.map((d) => d.id)).toEqual([50])
+
+      store.removeAssignedDevice({ device: 50, id: 501 })
+      expect(store.devices[0]['x-type']).toBe('available')
+      expect(store.filteredDevices).toEqual([])
+
+      // Should not throw when logical is undefined
+      expect(() =>
+        store.addAssignedDevice({ device: 51, id: 511 }),
+      ).not.toThrow()
     })
   })
 })
