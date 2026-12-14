@@ -1,7 +1,7 @@
 BuildArchitectures: x86_64
 Name:          migasfree-play
 Version:       5.14
-Release:       0
+Release:       1
 Summary:       Desktop graphical interface for Migasfree
 License:       GPLv3
 Packager:      Jose Antonio Chavarría
@@ -43,6 +43,25 @@ rm -rf %{buildroot}
 chmod 4755 /usr/share/migasfree-play/chrome-sandbox || true
 
 %changelog
+* Mon, 14 Dec 2026 Jose Antonio Chavarría <jachavar@gmail.com> - 5.14-1
+- fix(security): prevent IPC Python/shell injection, remove shell:true, and harden user_check
+- fix(security): scope TLS certificate verification fallback to configured Migasfree host
+- fix(security): sanitize HTML output in ExecutionDetail and QMarkdown descriptions
+- fix(security): add CSP meta tag, Electron navigation/window-open guards, and restrict sudoers to sync
+- fix(security): harden debug log path, redact Authorization headers, keep credentials in main, and chmod token 0600
+- fix(apps): resolve relative app icon URLs against server baseDomain and unify status derivation
+- fix(launcher): detect active desktop session, preserve XAUTHORITY, grant xhost for root, and declare xhost dependency
+- fix(electron): guard Windows DevTools cleanup, resolve packaged scripts path, and terminate full process trees
+- fix(electron): make Linux root theme detection async and add CLI timeout/cache recovery
+- fix(filters): handle paginated v5 categories for legacy v4 clients
+- fix(devices): eliminate N+1 available-devices subprocess spawns and sync onlyAssignedDevices
+- fix(executions): reset sticky error across runs and avoid false sync substring matches
+- fix(packaging): drop unused runtime nodejs dependency from Debian/RPM/Arch packages
+- fix(ui): fix Pagination model sync, Login/Register modal state, Info/DateView bugs, and WCAG a11y gaps
+- refactor(electron): replace python-shell with execFile, unify JSON parsing, lazy-probe binaries, and simplify auto-update
+- refactor(stores): break Pinia circular imports, compute initialUrl reactively, and remove dead token/REST boilerplate
+- refactor(ui): split monolithic Info.vue into SearchableListCard and single-DOM ComputerLabel
+
 * Fri, 10 Jul 2026 Jose Antonio Chavarría <jachavar@gmail.com> - 5.14-0
 - feat(theme): implement system-aware 3-way theme selector
 - feat(apps): implement multi-state status filtering

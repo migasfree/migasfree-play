@@ -2,7 +2,7 @@
 
 pkgname=migasfree-play
 pkgver=5.14
-pkgrel=0
+pkgrel=1
 pkgdesc='GUI for migasfree client'
 arch=('x86_64')
 url='https://github.com/migasfree/migasfree-play'
