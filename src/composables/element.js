@@ -111,7 +111,7 @@ export const PRODUCT_ICONS = {
  * @returns {string} Material Design Icon class name
  */
 export const appIcon = (item) => {
-  if (item in APP_ICON) return APP_ICON[item]
+  if (Object.hasOwn(APP_ICON, item)) return APP_ICON[item]
   return ''
 }
 
@@ -121,7 +121,7 @@ export const appIcon = (item) => {
  * @returns {string} Material Design Icon class name
  */
 export const techIcon = (item) => {
-  if (item in TECH_ICON) return TECH_ICON[item]
+  if (Object.hasOwn(TECH_ICON, item)) return TECH_ICON[item]
   return ''
 }
 
@@ -131,7 +131,7 @@ export const techIcon = (item) => {
  * @returns {string} Material Design Icon class name
  */
 export const elementIcon = (status) => {
-  if (status in ELEMENT_ICON) return ELEMENT_ICON[status]
+  if (Object.hasOwn(ELEMENT_ICON, status)) return ELEMENT_ICON[status]
   return ELEMENT_ICON['unknown']
 }
 
@@ -141,7 +141,8 @@ export const elementIcon = (status) => {
  * @returns {string} Material Design Icon class name
  */
 export const productIcon = (productSystem) => {
-  if (productSystem in PRODUCT_ICONS) return PRODUCT_ICONS[productSystem]
+  if (Object.hasOwn(PRODUCT_ICONS, productSystem))
+    return PRODUCT_ICONS[productSystem]
   return ''
 }
 
@@ -168,7 +169,7 @@ export const cpuIcon = (arch) => {
  * @returns {string} Material Design Icon class name
  */
 export const modelIcon = (model) => {
-  if (model in MODEL_ICON) return MODEL_ICON[model]
+  if (Object.hasOwn(MODEL_ICON, model)) return MODEL_ICON[model]
   return ''
 }
 

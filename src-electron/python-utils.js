@@ -147,6 +147,30 @@ const killProcessTree = (
   }
 }
 
+const parseJsonSafe = (str) => {
+  if (!str) return null
+  const trimmed = String(str).trim()
+  const startBrace = trimmed.indexOf('{')
+  const startBracket = trimmed.indexOf('[')
+
+  let start = -1
+  let end = -1
+
+  if (startBrace !== -1 && (startBracket === -1 || startBrace < startBracket)) {
+    start = startBrace
+    end = trimmed.lastIndexOf('}')
+  } else if (startBracket !== -1) {
+    start = startBracket
+    end = trimmed.lastIndexOf(']')
+  }
+
+  if (start === -1 || end === -1 || end < start) {
+    throw new Error('No valid JSON structure found in output: ' + str)
+  }
+
+  return JSON.parse(trimmed.substring(start, end + 1))
+}
+
 const DEFAULT_CLI_TIMEOUT_MS = 60000
 
 const cliExecute = async (
@@ -316,6 +340,7 @@ export {
   debug,
   pythonExecute,
   cliExecute,
+  parseJsonSafe,
   getClientVersion,
   getConfInfo,
   clearConfCache,

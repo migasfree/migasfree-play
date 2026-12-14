@@ -1,5 +1,10 @@
 import { ipcMain } from 'electron'
-import { cliExecute, debug, getClientVersion } from '../python-utils.js'
+import {
+  cliExecute,
+  parseJsonSafe,
+  debug,
+  getClientVersion,
+} from '../python-utils.js'
 
 export default function registerAppsHandlers() {
   ipcMain.handle('apps:get-available', async () => {
@@ -10,7 +15,7 @@ export default function registerAppsHandlers() {
         return []
       }
       const results = await cliExecute(['--quiet', 'apps', '--json'])
-      return JSON.parse(results)
+      return parseJsonSafe(results) || []
     } catch (error) {
       if (debug) console.error(error)
       return []
@@ -25,7 +30,7 @@ export default function registerAppsHandlers() {
         return []
       }
       const results = await cliExecute(['--quiet', 'categories', '--json'])
-      return JSON.parse(results)
+      return parseJsonSafe(results) || []
     } catch (error) {
       if (debug) console.error(error)
       return []

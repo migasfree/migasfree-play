@@ -3,6 +3,7 @@ import { ipcMain } from 'electron'
 import {
   cliExecute,
   pythonExecute,
+  parseJsonSafe,
   debug,
   getScriptsPath,
 } from '../python-utils.js'
@@ -49,8 +50,8 @@ export default function registerUserHandlers() {
         '--password',
         password || '',
       ])
-      const data = JSON.parse(results)
-      return { is_privileged: data.is_privileged === true }
+      const data = parseJsonSafe(results)
+      return { is_privileged: data?.is_privileged === true }
     } catch (error) {
       if (debug) console.error(error)
       return { is_privileged: false }

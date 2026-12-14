@@ -207,8 +207,8 @@ const truncatedDescription = computed(
 
 const moreInfo = computed(() => {
   const lines = (props.description || '').split('\n')
-  const trimmed = lines.slice(1)
-  return trimmed.join('\n')
+  const rest = lines.slice(1).join('\n')
+  return rest.trim() ? rest : ''
 })
 
 const appStatus = computed(() =>

@@ -1,5 +1,10 @@
 import { ipcMain } from 'electron'
-import { cliExecute, debug, getClientVersion } from '../python-utils.js'
+import {
+  cliExecute,
+  parseJsonSafe,
+  debug,
+  getClientVersion,
+} from '../python-utils.js'
 import {
   validateDeviceId,
   validateDeviceAssignment,
@@ -19,7 +24,7 @@ export default function registerDevicesHandlers() {
         '--available',
         '--json',
       ])
-      return JSON.parse(results)
+      return parseJsonSafe(results) || []
     } catch (error) {
       if (debug) console.error(error)
       return []
@@ -40,7 +45,7 @@ export default function registerDevicesHandlers() {
         args.push('--device-id', deviceId.toString())
       }
       const results = await cliExecute(args)
-      return JSON.parse(results)
+      return parseJsonSafe(results) || []
     } catch (error) {
       if (debug) console.error(error)
       return []
@@ -58,7 +63,12 @@ export default function registerDevicesHandlers() {
         }
       }
       const results = await cliExecute(['--quiet', 'devices', '--json'])
-      return JSON.parse(results)
+      return (
+        parseJsonSafe(results) || {
+          assigned_logical_devices_to_cid: [],
+          inflicted_logical_devices: [],
+        }
+      )
     } catch (error) {
       if (debug) console.error(error)
       return {

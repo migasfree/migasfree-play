@@ -3,6 +3,7 @@ import { ipcMain } from 'electron'
 import {
   cliExecute,
   pythonExecute,
+  parseJsonSafe,
   debug,
   getScriptsPath,
 } from '../python-utils.js'
@@ -28,7 +29,7 @@ export default function registerPackagesHandlers() {
       const scriptPath = path.join(getScriptsPath(), 'packages_available.py')
       try {
         const results = await pythonExecute(scriptPath, [])
-        return JSON.parse(results)
+        return parseJsonSafe(results) || []
       } catch (error) {
         if (debug) console.error(error)
         return []
@@ -37,7 +38,7 @@ export default function registerPackagesHandlers() {
 
     try {
       const results = await cliExecute(['--quiet', 'packages', '--available'])
-      return JSON.parse(results)
+      return parseJsonSafe(results) || []
     } catch (error) {
       if (debug) console.error(error)
       return []
@@ -64,7 +65,7 @@ export default function registerPackagesHandlers() {
       const scriptPath = path.join(getScriptsPath(), 'packages_installed.py')
       try {
         const results = await pythonExecute(scriptPath, [packagesJson])
-        return JSON.parse(results)
+        return parseJsonSafe(results) || []
       } catch (error) {
         if (debug) console.error(error)
         return []
@@ -79,7 +80,7 @@ export default function registerPackagesHandlers() {
         '--check',
         packagesJson,
       ])
-      return JSON.parse(results)
+      return parseJsonSafe(results) || []
     } catch (error) {
       if (debug) console.error(error)
       return []
@@ -102,7 +103,7 @@ export default function registerPackagesHandlers() {
       const scriptPath = path.join(getScriptsPath(), 'packages_inventory.py')
       try {
         const results = await pythonExecute(scriptPath, [])
-        return JSON.parse(results)
+        return parseJsonSafe(results) || []
       } catch (error) {
         if (debug) console.error(error)
         return []
@@ -111,7 +112,7 @@ export default function registerPackagesHandlers() {
 
     try {
       const results = await cliExecute(['--quiet', 'packages', '--installed'])
-      return JSON.parse(results)
+      return parseJsonSafe(results) || []
     } catch (error) {
       if (debug) console.error(error)
       return []

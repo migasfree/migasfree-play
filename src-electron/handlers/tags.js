@@ -1,5 +1,10 @@
 import { ipcMain } from 'electron'
-import { pythonExecute, cliExecute, debug } from '../python-utils.js'
+import {
+  pythonExecute,
+  cliExecute,
+  parseJsonSafe,
+  debug,
+} from '../python-utils.js'
 import { validateVersion } from '../ipc-validation.js'
 
 const buildCodeV4 = () => {
@@ -24,11 +29,11 @@ export default function registerTagsHandlers() {
     try {
       if (version && version.startsWith('4.')) {
         const results = await pythonExecute(buildCodeV4())
-        return JSON.parse(results)
+        return parseJsonSafe(results) || { assigned: [], available: {} }
       }
 
       const results = await cliExecute(['--quiet', 'tags', '--get'])
-      return JSON.parse(results)
+      return parseJsonSafe(results) || { assigned: [], available: {} }
     } catch (error) {
       if (debug) console.error(error)
       return { assigned: [], available: {} }

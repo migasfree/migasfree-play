@@ -2,39 +2,12 @@ import { ipcMain } from 'electron'
 import {
   pythonExecute,
   cliExecute,
+  parseJsonSafe,
   debug,
   getClientVersion,
   clearConfCache,
 } from '../python-utils.js'
 import { validateCredentials } from '../ipc-validation.js'
-
-/**
- * Robustly parses JSON from terminal outputs, ignoring leading/trailing noise
- */
-const parseJsonSafe = (str) => {
-  if (!str) return null
-  const trimmed = str.trim()
-  const startBrace = trimmed.indexOf('{')
-  const startBracket = trimmed.indexOf('[')
-
-  let start = -1
-  let end = -1
-
-  if (startBrace !== -1 && (startBracket === -1 || startBrace < startBracket)) {
-    start = startBrace
-    end = trimmed.lastIndexOf('}')
-  } else if (startBracket !== -1) {
-    start = startBracket
-    end = trimmed.lastIndexOf(']')
-  }
-
-  if (start === -1 || end === -1 || end < start) {
-    throw new Error('No valid JSON structure found in output: ' + str)
-  }
-
-  const jsonString = trimmed.substring(start, end + 1)
-  return JSON.parse(jsonString)
-}
 
 /**
  * Registers IPC handlers related to computer information and registration.
