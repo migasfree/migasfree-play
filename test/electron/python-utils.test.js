@@ -8,6 +8,7 @@ import {
   DEFAULT_CLI_TIMEOUT_MS,
   getClientVersion,
   clearVersionCache,
+  parseJsonSafe,
 } from '../../src-electron/python-utils.js'
 
 describe('getScriptsPath()', () => {
@@ -117,5 +118,18 @@ describe('CLI timeout & cache resilience', () => {
     expect(typeof clearVersionCache).toBe('function')
     expect(typeof getClientVersion).toBe('function')
     clearVersionCache()
+  })
+})
+
+describe('parseJsonSafe()', () => {
+  it('extracts JSON objects and arrays even with leading log lines', () => {
+    expect(parseJsonSafe('WARNING: deprecated\n{"ok": true}')).toEqual({
+      ok: true,
+    })
+    expect(parseJsonSafe('noise\n["a", "b"]\ntrailer')).toEqual(['a', 'b'])
+  })
+
+  it('throws when no JSON structure is present', () => {
+    expect(() => parseJsonSafe('plain text')).toThrow()
   })
 })

@@ -1,9 +1,7 @@
-/* eslint no-undef: "off" */
 import fs from 'fs'
 import path from 'path'
 import { execSync, execFile } from 'child_process'
 import { promisify } from 'util'
-import { PythonShell } from 'python-shell'
 import { isWindows, getPythonCommand, getShell } from './platform-helper.js'
 
 const execFileAsync = promisify(execFile)
@@ -24,8 +22,15 @@ const getScriptsPath = () => {
   return path.join(process.cwd(), 'src-electron', 'resources', 'scripts')
 }
 
+let cachedPythonPath = null
+
 const getPython = () => {
-  if (isWindows) return getPythonCommand()
+  if (cachedPythonPath) return cachedPythonPath
+
+  if (isWindows) {
+    cachedPythonPath = getPythonCommand()
+    return cachedPythonPath
+  }
 
   const cmd = `
 _PYTHON=$(which python2 2>/dev/null)
@@ -38,26 +43,29 @@ else
 fi`
 
   try {
-    return execSync(cmd, { shell: getShell() }).toString().trim()
+    cachedPythonPath = execSync(cmd, { shell: getShell() }).toString().trim()
   } catch {
-    return 'python3'
+    cachedPythonPath = 'python3'
   }
+  return cachedPythonPath
 }
 
 const debug = process.argv.includes('debug') || process.env.DEBUGGING
 
-const pythonShellOptions = {
-  pythonPath: getPython(),
-  env: {
-    ...process.env,
-    MIGASFREE_CLIENT_DEBUG: 'False',
-  },
-  mode: 'text',
-  encoding: 'utf8',
-}
+const getSubprocessEnv = () => ({
+  ...process.env,
+  MIGASFREE_CLIENT_DEBUG: 'False',
+})
+
+let cachedMigasfreeBinary = null
 
 const getMigasfreeBinary = () => {
-  if (!isWindows) return 'migasfree'
+  if (cachedMigasfreeBinary) return cachedMigasfreeBinary
+
+  if (!isWindows) {
+    cachedMigasfreeBinary = 'migasfree'
+    return cachedMigasfreeBinary
+  }
 
   const programFiles = process.env.ProgramFiles || 'C:\\Program Files'
   const installedExe = path.join(
@@ -65,7 +73,10 @@ const getMigasfreeBinary = () => {
     'migasfree-client',
     'migasfree.exe',
   )
-  if (fs.existsSync(installedExe)) return installedExe
+  if (fs.existsSync(installedExe)) {
+    cachedMigasfreeBinary = installedExe
+    return cachedMigasfreeBinary
+  }
 
   try {
     const out = execSync('where migasfree.exe', {
@@ -74,20 +85,22 @@ const getMigasfreeBinary = () => {
       .toString()
       .split(/\r?\n/)[0]
       .trim()
-    if (out) return out
+    if (out) {
+      cachedMigasfreeBinary = out
+      return cachedMigasfreeBinary
+    }
   } catch {
     // Fallback to shim if migasfree.exe is not directly in PATH
   }
 
   try {
     execSync('where migasfree.cmd', { stdio: 'ignore' })
-    return 'migasfree.cmd'
+    cachedMigasfreeBinary = 'migasfree.cmd'
   } catch {
-    return 'migasfree.exe'
+    cachedMigasfreeBinary = 'migasfree.exe'
   }
+  return cachedMigasfreeBinary
 }
-
-const MIGASFREE_BINARY = getMigasfreeBinary()
 
 const redactArgs = (args = []) => {
   const redacted = []
@@ -177,7 +190,7 @@ const cliExecute = async (
   args = [],
   { timeout = DEFAULT_CLI_TIMEOUT_MS } = {},
 ) => {
-  const binary = MIGASFREE_BINARY
+  const binary = getMigasfreeBinary()
 
   if (debug) {
     console.log(
@@ -194,14 +207,14 @@ const cliExecute = async (
         windowsVerbatimArguments: true,
         maxBuffer: 1024 * 1024 * 50,
         timeout,
-        env: pythonShellOptions.env,
+        env: getSubprocessEnv(),
       })
       stdout = result.stdout
     } else {
       const result = await execFileAsync(binary, args, {
         maxBuffer: 1024 * 1024 * 50,
         timeout,
-        env: pythonShellOptions.env,
+        env: getSubprocessEnv(),
       })
       stdout = result.stdout
     }
@@ -214,42 +227,39 @@ const cliExecute = async (
   }
 }
 
-const pythonExecute = async (code, args = []) => {
+const pythonExecute = async (
+  code,
+  args = [],
+  { timeout = DEFAULT_CLI_TIMEOUT_MS } = {},
+) => {
   try {
-    const options = { ...pythonShellOptions, args }
-    let results
-    if (code.endsWith('.py')) {
-      results = await PythonShell.run(code, options)
-    } else {
-      results = await PythonShell.runString(code, options)
+    const execArgs = code.endsWith('.py')
+      ? [code, ...args]
+      : ['-c', code, ...args]
+    const { stdout } = await execFileAsync(getPython(), execArgs, {
+      maxBuffer: 1024 * 1024 * 50,
+      timeout,
+      env: getSubprocessEnv(),
+    })
+
+    const lines = String(stdout || '')
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+    if (lines.length === 0) return ''
+
+    try {
+      const parsed = parseJsonSafe(stdout)
+      if (debug) console.log('[python-utils] JSON parsed successfully')
+      return JSON.stringify(parsed)
+    } catch {
+      const result = lines[lines.length - 1]
+      if (debug) console.log('[python-utils] Result:', result)
+      return result
     }
-
-    const filtered = results.map((line) => line.trim()).filter((line) => line)
-    if (filtered.length === 0) return ''
-
-    // Try to reconstruct JSON if it was split across lines
-    let combined = ''
-    for (let i = 0; i < filtered.length; i++) {
-      combined += filtered[i]
-      if (combined.startsWith('{') && combined.endsWith('}')) {
-        try {
-          JSON.parse(combined)
-          if (debug)
-            console.log('[python-utils] JSON reconstructed successfully')
-          return combined
-        } catch {
-          // Continue joining lines
-        }
-      }
-    }
-
-    // Fallback to the last non-empty line for simple strings (http, True, etc)
-    const result = filtered.pop()
-    if (debug) console.log('[python-utils] Result:', result)
-    return result
   } catch (error) {
     if (debug) console.error(error)
-    throw error // Re-throw to be handled by the caller
+    throw error
   }
 }
 
@@ -316,9 +326,7 @@ const getConfInfo = () => {
           throw new Error('Configuration info not supported on client v4')
         }
         const results = await cliExecute(['--quiet', 'conf', '--json'])
-        const lines = results.trim().split('\n')
-        const jsonLine = lines[lines.length - 1].trim()
-        return JSON.parse(jsonLine)
+        return parseJsonSafe(results)
       } catch (error) {
         confInfoPromise = null
         throw error
