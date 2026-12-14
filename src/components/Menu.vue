@@ -15,7 +15,15 @@
           'active-menu-btn': !item.external && $route.name === item.route,
         }"
         :aria-label="item.label"
-        v-bind="item.external ? { target: '_blank', href: item.href } : {}"
+        v-bind="
+          item.external
+            ? {
+                target: '_blank',
+                rel: 'noopener noreferrer',
+                href: item.href,
+              }
+            : {}
+        "
         @click="!item.external && $router.push({ name: item.route })"
       >
         <q-tooltip>{{ item.label }}</q-tooltip>
@@ -25,7 +33,7 @@
 
   <!-- Mobile dropdown menu -->
   <div class="menu-mobile">
-    <q-btn-dropdown flat stretch :aria-label="$gettext('Menu')">
+    <q-btn-dropdown flat stretch auto-close :aria-label="$gettext('Menu')">
       <template #label>
         <q-icon :name="appIcon('menu')" size="lg" />
         <q-tooltip>{{ $gettext('Menu') }}</q-tooltip>
@@ -39,7 +47,12 @@
             active-class="text-primary text-weight-bold bg-primary-light"
             v-bind="
               item.external
-                ? { tag: 'a', target: '_blank', href: item.href }
+                ? {
+                    tag: 'a',
+                    target: '_blank',
+                    rel: 'noopener noreferrer',
+                    href: item.href,
+                  }
                 : {}
             "
             @click="!item.external && $router.push({ name: item.route })"

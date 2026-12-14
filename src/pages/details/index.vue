@@ -1,5 +1,5 @@
 <template>
-  <q-page id="main" padding>
+  <q-page padding>
     <PageLayout
       :title="$gettext('Details')"
       :icon="appIcon('details')"

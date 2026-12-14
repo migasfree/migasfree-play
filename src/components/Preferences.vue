@@ -32,6 +32,7 @@
                   dense
                   outlined
                   class="preference-select"
+                  :aria-label="$gettext('Language')"
                   :options="availableLocales"
                   option-value="id"
                   option-label="name"
@@ -75,6 +76,7 @@
                   v-model="preferencesStore.showSyncDetails"
                   dense
                   size="md"
+                  :aria-label="$gettext('Show synchronization details')"
                   @update:model-value="preferencesStore.savePreferences"
                 />
               </div>
@@ -121,6 +123,7 @@
                   rounded
                   unelevated
                   toggle-color="primary"
+                  :aria-label="$gettext('Theme')"
                   :options="themeOptions"
                   @update:model-value="preferencesStore.savePreferences"
                 />

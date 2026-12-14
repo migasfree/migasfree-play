@@ -173,6 +173,7 @@
             dense
             color="grey-7"
             class="action-hover"
+            :aria-label="$gettext('Close')"
           />
         </div>
       </q-card-section>

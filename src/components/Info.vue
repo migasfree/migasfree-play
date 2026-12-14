@@ -222,10 +222,13 @@
                         <q-icon :name="appIcon('search')" size="xs" />
                       </template>
                       <template v-if="attrSearch" #append>
-                        <q-icon
-                          :name="appIcon('close')"
+                        <q-btn
+                          flat
+                          round
+                          dense
                           size="xs"
-                          class="cursor-pointer"
+                          :icon="appIcon('close')"
+                          :aria-label="$gettext('Clear search')"
                           @click="attrSearch = ''"
                         />
                       </template>
@@ -344,10 +347,13 @@
                         <q-icon :name="appIcon('search')" size="xs" />
                       </template>
                       <template v-if="search" #append>
-                        <q-icon
-                          :name="appIcon('close')"
+                        <q-btn
+                          flat
+                          round
+                          dense
                           size="xs"
-                          class="cursor-pointer"
+                          :icon="appIcon('close')"
+                          :aria-label="$gettext('Clear search')"
                           @click="search = ''"
                         />
                       </template>
